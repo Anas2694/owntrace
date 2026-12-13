@@ -31,7 +31,11 @@ flowchart LR
 
 ## Status
 
-Early development. The current website MVP includes the responsive public landing page, authentication, privacy-first onboarding, secure Gmail and Microsoft metadata sync, deterministic account and subscription discovery, protected account inventory, identity graph, account cleanup, dashboard, security/exposure views, manual opt-in verified breach checks through XposedOrNot, explainable Privacy Health, Privacy Inbox, manual privacy-request tracking, notifications, honest provider capability mapping, and password-confirmed OwnTrace data deletion. Automatic third-party privacy-request delivery is not yet integrated. The security review is documented, but production launch requirements remain.
+**Completed** · [Open OwnTrace](https://owntrace2.duckdns.org/)
+
+OwnTrace uses Gmail and Outlook message headers to help users find accounts and subscriptions. Users can explore their identity graph, check for known breaches, and prioritize cleanup tasks in the Privacy Inbox.
+
+Users can track privacy requests in OwnTrace and send them directly to each provider. OwnTrace does not send requests on their behalf.
 
 ## Features
 
