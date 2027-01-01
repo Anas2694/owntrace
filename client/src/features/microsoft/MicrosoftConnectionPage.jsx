@@ -1,8 +1,9 @@
+import { PageHeader } from '../../ui/components.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { Link } from '../workspace/workspace-navigation.jsx'
 import api from '../../services/api.js'
 import useAuth from '../auth/useAuth.js'
-import useBackgroundScanStatus from '../mail/useBackgroundScanStatus.js'
 import '../google/google-connection.css'
 
 const callbackMessages = {
@@ -30,7 +31,6 @@ function getSyncTitle(sync, isSyncing) {
     : 'Scan completed'
   if (sync.status === 'CANCELLED') return 'Scan cancelled'
   if (sync.status === 'FAILED') return 'Scan needs attention'
-  if (sync.background) return 'Scanning in the background'
   return 'Scan paused and ready to continue'
 }
 
@@ -53,7 +53,6 @@ function MicrosoftConnectionPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isDisconnecting, setIsDisconnecting] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
-  const [isCancelling, setIsCancelling] = useState(false)
   const [error, setError] = useState('')
   const activeSync = ['QUEUED', 'SCANNING', 'PROCESSING'].includes(sync?.status)
 
@@ -64,33 +63,28 @@ function MicrosoftConnectionPage() {
     setSearchParams(nextSearchParams, { replace: true })
   }, [searchParams, setSearchParams])
 
-  const loadConnection = useCallback(async ({ clearError = true, quiet = false, isCurrent = () => true } = {}) => {
-    if (!quiet) setIsLoading(true)
+  const loadConnection = useCallback(async ({ clearError = true } = {}) => {
+    setIsLoading(true)
     if (clearError) setError('')
     try {
       const [connectionResult, syncResult] = await Promise.allSettled([api.get('/microsoft/connection'), api.get('/microsoft/sync')])
-      if (!isCurrent()) return
-      if (quiet) setError('')
       if (connectionResult.status === 'fulfilled') setMicrosoftState(connectionResult.value.data.microsoft)
       if (syncResult.status === 'fulfilled') setSync(syncResult.value.data.sync)
       if (syncResult.status === 'fulfilled' && syncResult.value.data.sync?.status === 'COMPLETED') await restoreSession({ showLoading: false })
       const failedResult = connectionResult.status === 'rejected' ? connectionResult : syncResult.status === 'rejected' ? syncResult : null
       if (failedResult) setError(failedResult.reason.response?.data?.message || 'OwnTrace could not load all Microsoft connection details. Try again.')
     } catch (requestError) {
-      if (!isCurrent()) return
       setError(requestError.response?.data?.message || 'OwnTrace could not load the Microsoft connection. Try again.')
-    } finally { if (!quiet) setIsLoading(false) }
+    } finally { setIsLoading(false) }
   }, [restoreSession])
 
   useEffect(() => { stopSyncRef.current = false; titleRef.current?.focus(); loadConnection(); return () => { stopSyncRef.current = true } }, [loadConnection])
 
   useEffect(() => {
-    if (sync?.background || !['SCANNING', 'PROCESSING'].includes(sync?.status) || isSyncing || isDisconnecting || isCancelling) return undefined
+    if (!['QUEUED', 'SCANNING', 'PROCESSING'].includes(sync?.status) || isSyncing || isDisconnecting) return undefined
     const timer = window.setInterval(() => { loadConnection({ clearError: false }) }, 5000)
     return () => window.clearInterval(timer)
-  }, [sync?.background, sync?.status, isSyncing, isDisconnecting, isCancelling, loadConnection])
-
-  useBackgroundScanStatus(sync, isDisconnecting || isSyncing || isCancelling, loadConnection)
+  }, [sync?.status, isSyncing, isDisconnecting, loadConnection])
 
   async function handleDisconnect() {
     stopSyncRef.current = true
@@ -107,8 +101,9 @@ function MicrosoftConnectionPage() {
     setIsSyncing(true)
     setError('')
     try {
-      while (currentSync?.status === 'QUEUED' && !stopSyncRef.current) {
-        const response = await api.post('/microsoft/sync/next')
+      while (['QUEUED', 'SCANNING', 'PROCESSING'].includes(currentSync?.status) && !stopSyncRef.current) {
+        await new Promise(resolve => window.setTimeout(resolve, 2000))
+        const response = await api.get('/microsoft/sync')
         if (stopSyncRef.current) return
         currentSync = response.data.sync
         setSync(currentSync)
@@ -124,22 +119,14 @@ function MicrosoftConnectionPage() {
     stopSyncRef.current = false
     setIsSyncing(true)
     setError('')
-    try {
-      const response = await api.post('/microsoft/sync')
-      if (stopSyncRef.current) return
-      setSync(response.data.sync)
-      if (response.data.sync?.background) setIsSyncing(false)
-      else await runSyncBatches(response.data.sync)
-    }
+    try { const response = await api.post('/microsoft/sync'); if (stopSyncRef.current) return; setSync(response.data.sync); await runSyncBatches(response.data.sync) }
     catch (requestError) { setError(requestError.response?.data?.message || 'OwnTrace could not start the metadata scan. Try again.'); setIsSyncing(false) }
   }
 
   async function handleCancelSync() {
     stopSyncRef.current = true
-    setIsCancelling(true)
     try { const response = await api.delete('/microsoft/sync'); setSync(response.data.sync); await loadConnection() }
     catch (requestError) { setError(requestError.response?.data?.message || 'OwnTrace could not cancel the scan. Try again.') }
-    finally { setIsCancelling(false) }
   }
 
   const connection = microsoftState.connection
@@ -147,16 +134,16 @@ function MicrosoftConnectionPage() {
 
   return <main className="google-page"><div className="google-shell">
     <header className="google-header"><Link to="/connect" className="google-brand">All connections</Link><Link to="/onboarding">Review privacy setup</Link></header>
-    <section className="google-intro" aria-labelledby="microsoft-title"><p className="google-eyebrow">Microsoft connection</p><h1 ref={titleRef} id="microsoft-title" tabIndex="-1">Find account clues in Microsoft mail.</h1><p>OwnTrace requests basic mail metadata for account discovery, not permission to read message bodies, send, modify, or delete mail.</p></section>
+    <PageHeader id="microsoft-title" eyebrow="Connections / Microsoft" title="Microsoft connection" description="Find account clues using basic mail metadata, without reading message bodies or changing your mail." titleRef={titleRef} titleTabIndex={-1} />
     {callbackStatus && callbackMessages[callbackStatus] ? <p className={`google-notice ${callbackStatus === 'connected' ? 'is-success' : ''}`} role="status">{callbackMessages[callbackStatus]}</p> : null}
     {error ? <p className="google-notice" role="alert">{error}</p> : null}
     <section className="google-connection-card" aria-labelledby="connection-title" aria-busy={isLoading}>
       <div><p className="google-card-kicker">Connection status</p><h2 id="connection-title">{isLoading ? 'Checking connection…' : isConnected ? connection.status.replace('_', ' ') : 'Not connected'}</h2><p>{isConnected ? `Connected as ${connection.email}. Tokens remain encrypted on the server.` : 'No Microsoft account or basic mail metadata permission is currently linked to this OwnTrace account.'}</p></div>
-      {isConnected ? <dl className="google-connection-details"><div><dt>Connected</dt><dd>{formatDate(connection.connectedAt)}</dd></div><div><dt>Last metadata sync</dt><dd>{formatDate(connection.lastSyncAt)}</dd></div><div><dt>Mail access</dt><dd>Metadata only</dd></div></dl> : null}
+      {isConnected ? <dl className="google-connection-details"><div><dt>Connected</dt><dd>{formatDate(connection.connectedAt)}</dd></div><div><dt>Last metadata sync</dt><dd>{formatDate(connection.lastSyncAt)}</dd></div><div><dt>Automatic updates</dt><dd>{connection.pushStatus === 'ACTIVE' ? 'On' : connection.pushStatus === 'ERROR' ? 'Needs setup' : 'Not configured'}</dd></div><div><dt>Mail access</dt><dd>Metadata only</dd></div></dl> : null}
       <div className="google-actions">{isConnected ? <><a className="google-provider-action" href="/api/microsoft/oauth/start"><MicrosoftMark />Reconnect Microsoft</a><button type="button" onClick={handleDisconnect} disabled={isDisconnecting}>{isDisconnecting ? 'Disconnecting…' : 'Disconnect Microsoft'}</button></> : microsoftState.available ? <a className="google-provider-action" href="/api/microsoft/oauth/start"><MicrosoftMark />Continue with Microsoft</a> : <button type="button" disabled>Microsoft connection unavailable</button>}</div>
       {!isConnected && !isLoading && !microsoftState.available ? <p className="google-configuration-note">Microsoft OAuth has not been configured for this environment. No access can be requested yet.</p> : null}
     </section>
-    {isConnected ? <section className="google-sync-card" aria-labelledby="sync-title" aria-busy={isSyncing}><div><p className="google-card-kicker">Metadata scan</p><h2 id="sync-title" aria-live="polite">{getSyncTitle(sync, isSyncing)}</h2><p>OwnTrace checks up to {microsoftState.syncPolicy?.messageLimit?.toLocaleString() || 'the configured limit'} Inbox metadata records per scan, {microsoftState.syncPolicy?.batchSize || 25} at a time, and can finish sooner when no more results remain. It safely deduplicates messages already seen. A saved clue represents one message, not one discovered account.{sync?.background && activeSync ? ' You can leave this page while OwnTrace scans.' : ''}</p></div><dl><div><dt>Email metadata checked</dt><dd>{sync?.processedCount ?? 0}</dd></div><div><dt>New clues saved</dt><dd>{sync?.storedCount ?? 0}</dd></div></dl>{sync?.lastErrorCode ? <p className="google-configuration-note">{syncNotes[sync.lastErrorCode] || 'The scan finished with a provider note. Your saved progress is safe.'}</p> : null}<div className="google-actions google-sync-actions">{sync?.status === 'COMPLETED' ? <Link className="google-primary-action" to="/accounts">Review discovered accounts</Link> : null}{sync?.background && activeSync ? null : sync?.status === 'QUEUED' && !isSyncing ? <button className="google-primary-action" type="button" disabled={isDisconnecting || connection.status === 'NEEDS_RECONNECT'} onClick={() => runSyncBatches(sync)}>Resume scan</button> : <button className="google-primary-action" type="button" onClick={handleStartSync} disabled={isSyncing || isDisconnecting || ['SCANNING', 'PROCESSING'].includes(sync?.status) || connection.status === 'NEEDS_RECONNECT'}>{isSyncing ? 'Scanning metadata…' : sync?.status === 'COMPLETED' ? 'Check for newer messages' : 'Start metadata scan'}</button>}{activeSync ? <button type="button" disabled={isDisconnecting || isCancelling} onClick={handleCancelSync}>Cancel scan</button> : null}</div></section> : null}
+    {isConnected ? <section className="google-sync-card" aria-labelledby="sync-title" aria-busy={isSyncing}><div><p className="google-card-kicker">Metadata scan</p><h2 id="sync-title" aria-live="polite">{getSyncTitle(sync, isSyncing)}</h2><p>OwnTrace checks up to {microsoftState.syncPolicy?.messageLimit?.toLocaleString() || 'the configured limit'} Inbox metadata records per scan, {microsoftState.syncPolicy?.batchSize || 25} at a time, and can finish sooner when no more results remain. It safely deduplicates messages already seen. A saved clue represents one message, not one discovered account.</p></div><dl><div><dt>Email metadata checked</dt><dd>{sync?.processedCount ?? 0}</dd></div><div><dt>Signals queued</dt><dd>{sync?.storedCount ?? 0}</dd></div></dl>{sync?.lastErrorCode ? <p className="google-configuration-note">{syncNotes[sync.lastErrorCode] || 'The scan finished with a provider note. Your saved progress is safe.'}</p> : null}<div className="google-actions google-sync-actions">{sync?.status === 'COMPLETED' ? <Link className="google-primary-action" to="/accounts">Review discovered accounts</Link> : null}{sync?.status === 'QUEUED' && !isSyncing ? <button className="google-primary-action" type="button" disabled={isDisconnecting || connection.status === 'NEEDS_RECONNECT'} onClick={() => runSyncBatches(sync)}>Resume scan</button> : <button className="google-primary-action" type="button" onClick={handleStartSync} disabled={isSyncing || isDisconnecting || ['SCANNING', 'PROCESSING'].includes(sync?.status) || connection.status === 'NEEDS_RECONNECT'}>{isSyncing ? 'Scanning metadata…' : sync?.status === 'COMPLETED' ? 'Check for newer messages' : 'Start metadata scan'}</button>}{activeSync ? <button type="button" onClick={handleCancelSync}>Cancel scan</button> : null}</div></section> : null}
     <section className="google-boundaries" aria-labelledby="boundaries-title"><div><p className="google-eyebrow">Before you connect</p><h2 id="boundaries-title">What this permission means</h2></div><ul><li><strong>Read selected metadata</strong><span>Sender, normalized subject signal, and received date needed for account and subscription evidence.</span></li><li><strong>No message bodies or attachments</strong><span>Mail.ReadBasic does not grant full message body access.</span></li><li><strong>Disconnect when you choose</strong><span>OwnTrace removes locally derived Microsoft data when you disconnect.</span></li></ul></section>
   </div></main>
 }

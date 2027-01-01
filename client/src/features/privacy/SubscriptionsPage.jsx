@@ -1,4 +1,6 @@
+import { Card } from '../../ui/components.jsx'
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import api from '../../services/api.js'
 import PrivacyPageLayout, { EmptyState, ErrorState, LoadingState, Pagination, StatusPill } from './PrivacyPageLayout.jsx'
 import { formatDate, formatEnum, formatMoney } from './privacy-format.js'
@@ -10,7 +12,10 @@ const sourceLabels = {
 }
 
 function SubscriptionsPage() {
-  const [page, setPage] = useState(1)
+  const [params, setParams] = useSearchParams()
+  const rawPage = Number(params.get('page'))
+  const page = Number.isInteger(rawPage) && rawPage > 0 && rawPage <= 10000 ? rawPage : 1
+  const setPage = (value) => setParams((previous) => { const next = new URLSearchParams(previous); next.set('page', String(value)); next.delete('focus'); return next })
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
 
@@ -29,17 +34,17 @@ function SubscriptionsPage() {
     <PrivacyPageLayout
       description="Explainable recurring-service detections derived from minimized Gmail or Microsoft sender, subject, and date metadata. OwnTrace never reads message bodies."
       eyebrow="Subscriptions"
-      title="Recurring services, without pretending certainty."
+      title="Subscriptions"
     >
       <p className="privacy-note">Amounts and renewal dates appear only when supported by metadata. Renewal dates are estimates, and no detection proves that a subscription is currently active. Verify billing directly with each service.</p>
       {error ? <ErrorState>{error}</ErrorState> : null}
       {!result && !error ? <LoadingState>Loading subscription signals…</LoadingState> : null}
       {result?.subscriptions.length ? (
-        <section className="privacy-card" aria-labelledby="subscription-list-title">
+        <Card className="privacy-card " aria-labelledby="subscription-list-title">
           <div className="privacy-section-heading"><div><p>Deterministic metadata detection</p><h2 id="subscription-list-title">Services to review</h2></div><StatusPill>{result.pagination.total} total</StatusPill></div>
           <ul className="privacy-list">
             {result.subscriptions.map((subscription) => (
-              <li className="privacy-list-item" key={subscription.id}>
+              <li className="privacy-list-item" key={subscription.id} data-trace-entity={subscription.id}>
                 <div>
                   <strong>{subscription.serviceName}</strong>
                   <p>{subscription.primaryDomain} · Last evidence {formatDate(subscription.lastSeenAt)}</p>
@@ -56,7 +61,7 @@ function SubscriptionsPage() {
             ))}
           </ul>
           <Pagination label="Subscription signal pages" onPageChange={setPage} pagination={result.pagination} />
-        </section>
+        </Card>
       ) : result ? <EmptyState title="No recurring services detected">A service appears here only when minimized Gmail or Microsoft metadata contains non-marketing subscription or payment evidence.</EmptyState> : null}
     </PrivacyPageLayout>
   )

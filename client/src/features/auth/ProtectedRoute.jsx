@@ -25,7 +25,7 @@ function ProtectedRoute({ children }) {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    return <Navigate to="/login" replace state={{ from: location.pathname.startsWith('/trace') ? `${location.pathname}${location.search}${location.hash}` : location.pathname }} />
   }
 
   if (!canAccessAuthenticatedRoute(user, location.pathname)) {

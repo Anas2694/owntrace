@@ -1,5 +1,7 @@
+import { PageHeader } from '../../ui/components.jsx'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { Link } from '../workspace/workspace-navigation.jsx'
 import api from '../../services/api.js'
 import { formatAccountDate, formatEnum } from '../accounts/account-format.js'
 import './account-actions.css'
@@ -145,16 +147,7 @@ function AccountActionsPage() {
     <main className="cleanup-page">
       <div className="cleanup-shell">
 
-        <section className="cleanup-intro" aria-labelledby="cleanup-title">
-          <div>
-            <p className="cleanup-eyebrow">Account cleanup</p>
-            <h1 id="cleanup-title">Turn account evidence into careful next steps.</h1>
-          </div>
-          <p>
-            OwnTrace suggests account-focused reviews based on your evidence. It does not claim
-            to close accounts for you or replace each service’s official settings and support.
-          </p>
-        </section>
+        <PageHeader id="cleanup-title" eyebrow="Privacy actions" title="Account cleanup" description="Review suggested next steps based on account evidence. You decide which actions to take." />
 
         <dl className="cleanup-summary" aria-label="Account action summary">
           <div><dt>Open</dt><dd>{summary.open}</dd></div>

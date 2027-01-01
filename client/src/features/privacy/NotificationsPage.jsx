@@ -1,5 +1,6 @@
+import { Card } from '../../ui/components.jsx'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '../workspace/workspace-navigation.jsx'
 import api from '../../services/api.js'
 import PrivacyPageLayout, { EmptyState, ErrorState, LoadingState, Pagination, StatusPill } from './PrivacyPageLayout.jsx'
 import { formatDate, formatEnum } from './privacy-format.js'
@@ -23,12 +24,12 @@ function NotificationsPage() {
     <PrivacyPageLayout
       description="A bounded, read-only view derived from open account recommendations and privacy requests that are ready or awaiting an outcome."
       eyebrow="Notifications"
-      title="Only current items that need your attention."
+      title="Notifications"
     >
       {error ? <ErrorState>{error}</ErrorState> : null}
       {!result && !error ? <LoadingState>Loading notifications…</LoadingState> : null}
       {result?.notifications.length ? (
-        <section className="privacy-card" aria-labelledby="notification-list-title">
+        <Card className="privacy-card " aria-labelledby="notification-list-title">
           <div className="privacy-section-heading"><div><p>Derived status</p><h2 id="notification-list-title">Attention queue</h2></div><StatusPill>{result.pagination.total} current</StatusPill></div>
           <ul className="privacy-list">
             {result.notifications.map((notification) => (
@@ -39,7 +40,7 @@ function NotificationsPage() {
             ))}
           </ul>
           <Pagination label="Notification pages" onPageChange={setPage} pagination={result.pagination} />
-        </section>
+        </Card>
       ) : result ? <EmptyState title="No current notifications">OwnTrace has no open account-action or privacy-request status that needs attention.</EmptyState> : null}
     </PrivacyPageLayout>
   )

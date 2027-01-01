@@ -1,5 +1,6 @@
+import { PageHeader } from '../../ui/components.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '../workspace/workspace-navigation.jsx'
 import api from '../../services/api.js'
 import { formatEnum } from '../accounts/account-format.js'
 import './identity.css'
@@ -84,18 +85,7 @@ function IdentityPage() {
     <main className="identity-page">
       <div className="identity-shell">
 
-        <section className="identity-intro" aria-labelledby="identity-title">
-          <div>
-            <p className="identity-eyebrow">Identity map</p>
-            <h1 ref={titleRef} id="identity-title" tabIndex="-1">
-              See how your digital identities connect.
-            </h1>
-          </div>
-          <p>
-            This map links your OwnTrace profile, connected identities, discovered accounts,
-            and service domains. It reflects available evidence—not every identity you may use.
-          </p>
-        </section>
+        <PageHeader id="identity-title" eyebrow="Connections & evidence" title="Identity map" description="Explore the relationships between your profile, connected identities, accounts, and services." titleRef={titleRef} titleTabIndex={-1} />
 
         {isLoading ? (
           <section className="identity-state" role="status" aria-busy="true">

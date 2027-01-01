@@ -29,7 +29,7 @@
 
 .privacy-page-intro h1 {
   margin: 0;
-  color: #f7fff9;
+  color: var(--color-text);
   font-size: clamp(2rem, 3.5vw, 3.2rem);
   font-weight: 780;
   letter-spacing: -0.065em;
@@ -69,7 +69,7 @@
 .privacy-card h3,
 .privacy-section-heading h2 {
   margin: 0;
-  color: #f4fff7;
+  color: var(--color-text);
   letter-spacing: -0.035em;
 }
 
@@ -96,7 +96,7 @@
 }
 
 .privacy-metric span { display: block; color: var(--color-text-soft); font-size: 0.7rem; font-weight: 700; }
-.privacy-metric strong { display: block; margin-top: 0.55rem; color: #fff; font-size: 1.8rem; }
+.privacy-metric strong { display: block; margin-top: 0.55rem; color: var(--color-text); font-size: 1.8rem; }
 
 .privacy-section-heading {
   display: flex;
@@ -128,7 +128,7 @@
 
 .privacy-list-item:first-child { border-top: 0; }
 .privacy-list-item > div { min-width: 0; }
-.privacy-list-item strong { color: #f4fff7; }
+.privacy-list-item strong { color: var(--color-text); }
 .privacy-list-item p { margin: 0.35rem 0 0; color: var(--color-text-muted); font-size: 0.8rem; line-height: 1.55; }
 .privacy-list-item small { color: var(--color-text-soft); font-size: 0.68rem; }
 
@@ -141,7 +141,7 @@
 
 .privacy-subscription-facts div { min-width: 0; }
 .privacy-subscription-facts dt { color: var(--color-text-soft); font-size: 0.62rem; font-weight: 700; text-transform: uppercase; }
-.privacy-subscription-facts dd { margin: 0.2rem 0 0; color: #effff3; font-size: 0.74rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.privacy-subscription-facts dd { margin: 0.2rem 0 0; color: var(--color-text); font-size: 0.74rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .privacy-status {
   display: inline-flex;
@@ -158,8 +158,8 @@
   text-transform: uppercase;
 }
 
-.privacy-status.is-high { color: #ffc1bc; border-color: rgba(255, 142, 134, 0.28); background: rgba(255, 142, 134, 0.08); }
-.privacy-status.is-medium { color: #ffe0a1; border-color: rgba(255, 205, 117, 0.24); background: rgba(255, 205, 117, 0.07); }
+.privacy-status.is-high { color: var(--color-danger); border-color: rgba(255, 142, 134, 0.28); background: rgba(255, 142, 134, 0.08); }
+.privacy-status.is-medium { color: var(--color-warning); border-color: rgba(255, 205, 117, 0.24); background: rgba(255, 205, 117, 0.07); }
 .privacy-status.is-good { color: var(--color-accent); border-color: rgba(139, 255, 176, 0.24); background: rgba(139, 255, 176, 0.06); }
 
 .privacy-state,
@@ -177,9 +177,9 @@
 }
 
 .privacy-state.is-empty { display: grid; align-content: center; text-align: center; }
-.privacy-state.is-empty strong { color: #f4fff7; }
+.privacy-state.is-empty strong { color: var(--color-text); }
 .privacy-state.is-empty p { max-width: 36rem; margin: 0.4rem auto 0; }
-.privacy-error { min-height: auto; justify-content: flex-start; color: #ffc1bc; }
+.privacy-error { min-height: auto; justify-content: flex-start; color: var(--color-danger); }
 
 .privacy-spinner {
   width: 1rem;
@@ -205,7 +205,7 @@
   padding: 0.65rem 0.9rem;
   border: 1px solid var(--color-border-strong);
   border-radius: 0.65rem;
-  color: #effff3;
+  color: var(--color-text);
   background: rgba(255, 255, 255, 0.035);
   font: inherit;
   font-size: 0.73rem;
@@ -220,7 +220,7 @@
 
 .privacy-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; max-width: 24rem; }
 .privacy-action.is-primary,
-.privacy-form button { color: #07100d; border-color: var(--color-accent); background: var(--color-accent); }
+.privacy-form button { color: var(--color-text); border-color: var(--color-accent); background: var(--color-accent); }
 
 .privacy-score {
   display: grid;
@@ -230,7 +230,7 @@
   margin: 1rem auto;
   border: 0.7rem solid rgba(139, 255, 176, 0.16);
   border-radius: 50%;
-  color: #fff;
+  color: var(--color-text);
   font-size: 2.8rem;
   font-variant-numeric: tabular-nums;
 }
@@ -251,7 +251,7 @@
   padding: 0.7rem 0.8rem;
   border: 1px solid var(--color-border-strong);
   border-radius: 0.65rem;
-  color: #f6fff8;
+  color: var(--color-text);
   background: #0a1511;
   font: inherit;
 }
@@ -267,7 +267,7 @@
   align-items: flex-start;
   gap: 0.7rem;
   margin: 1rem 0;
-  color: #effff3;
+  color: var(--color-text);
   font-size: 0.78rem;
   line-height: 1.5;
 }

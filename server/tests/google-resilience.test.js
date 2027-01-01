@@ -9,7 +9,7 @@ import GmailSignal from '../src/models/gmail-signal.model.js'
 import GmailSyncJob from '../src/models/gmail-sync-job.model.js'
 import GoogleConnection from '../src/models/google-connection.model.js'
 import User from '../src/models/user.model.js'
-import { startBackgroundMailSync } from '../src/services/background-mail-sync.service.js'
+import { startMailSyncWorker } from '../src/services/mail-sync-worker.service.js'
 import { BATCH_LOCK_TIMEOUT_MS } from '../src/services/mail-sync-policy.js'
 import { decryptSecret, encryptSecret } from '../src/utils/encryption.js'
 
@@ -64,7 +64,7 @@ describe('Google connection resilience', () => {
       { $set: { status: 'PROCESSING', leaseId: 'previous-worker', updatedAt: new Date(Date.now() - BATCH_LOCK_TIMEOUT_MS - 1000) } },
       { timestamps: false },
     )
-    const stop = startBackgroundMailSync({ intervalMs: 25 })
+    const stop = startMailSyncWorker({ intervalMs: 25 })
     try {
       await agent.post('/api/google/sync/next').expect(200)
       await vi.waitFor(async () => {
@@ -86,7 +86,7 @@ describe('Google connection resilience', () => {
       .mockResolvedValue({ data: { messages: [] } })
     vi.spyOn(google, 'gmail').mockReturnValue({ users: { messages: { list } } })
     await agent.post('/api/google/sync').expect(202)
-    const stop = startBackgroundMailSync({ intervalMs: 25 })
+    const stop = startMailSyncWorker({ intervalMs: 25 })
     try {
       await vi.waitFor(async () => {
         const job = await GmailSyncJob.findOne({ userId }).select('+nextAttemptAt +retryCount')
@@ -99,7 +99,7 @@ describe('Google connection resilience', () => {
       await stop()
     }
     await GmailSyncJob.updateOne({ userId }, { $set: { nextAttemptAt: new Date(0) } })
-    const stopRestarted = startBackgroundMailSync({ intervalMs: 25 })
+    const stopRestarted = startMailSyncWorker({ intervalMs: 25 })
     try {
       await vi.waitFor(async () => {
         expect((await GmailSyncJob.findOne({ userId })).status).toBe('COMPLETED')
@@ -126,7 +126,7 @@ describe('Google connection resilience', () => {
     } } })
     vi.spyOn(google.auth.OAuth2.prototype, 'revokeToken').mockResolvedValue({ data: {} })
     await agent.post('/api/google/sync').expect(202)
-    const stop = background ? startBackgroundMailSync({ intervalMs: 25 }) : null
+    const stop = background ? startMailSyncWorker({ intervalMs: 25 }) : null
     const batch = background ? null : agent.post('/api/google/sync/next').then((response) => response)
     try {
       await entered

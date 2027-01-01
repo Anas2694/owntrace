@@ -1,3 +1,4 @@
+import { Card } from '../../ui/components.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../services/api.js'
 import PrivacyPageLayout, { EmptyState, ErrorState, LoadingState, Pagination, StatusPill } from './PrivacyPageLayout.jsx'
@@ -82,9 +83,9 @@ function PrivacyRequestsPage() {
     <PrivacyPageLayout
       description="Create and track a minimal record of requests you send through a service’s official privacy channel. OwnTrace does not automatically contact third parties in this MVP."
       eyebrow="Privacy requests"
-      title="Plan the request. You stay in control of sending it."
+      title="Privacy requests"
     >
-      <section className="privacy-card" aria-labelledby="new-request-title">
+      <Card className="privacy-card " aria-labelledby="new-request-title">
         <div className="privacy-section-heading"><div><p>Manual tracker</p><h2 id="new-request-title">Create a request draft</h2></div></div>
         <form className="privacy-form" onSubmit={handleSubmit}>
           <label><span>Service name</span><input autoComplete="organization" maxLength="120" name="serviceName" onChange={updateForm} required value={form.serviceName} /></label>
@@ -92,13 +93,13 @@ function PrivacyRequestsPage() {
           <label className="is-full"><span>Notes (optional)</span><textarea maxLength="500" name="notes" onChange={updateForm} value={form.notes} /></label>
           <div className="privacy-form-actions"><button disabled={isSubmitting} type="submit">{isSubmitting ? 'Saving…' : 'Save draft'}</button><p>Only service name, type, status, and your optional notes are stored.</p></div>
         </form>
-      </section>
+      </Card>
 
       <div aria-live="polite">{notice ? <p className="privacy-note">{notice}</p> : null}</div>
       {error ? <ErrorState>{error}</ErrorState> : null}
       {!result && !error ? <LoadingState>Loading privacy requests…</LoadingState> : null}
       {result?.requests.length ? (
-        <section className="privacy-card" aria-labelledby="request-list-title">
+        <Card className="privacy-card " aria-labelledby="request-list-title">
           <div className="privacy-section-heading"><div><p>Tracked locally</p><h2 id="request-list-title">Your request records</h2></div><StatusPill>{result.pagination.total} total</StatusPill></div>
           <ul className="privacy-list">
             {result.requests.map((privacyRequest) => (
@@ -114,7 +115,7 @@ function PrivacyRequestsPage() {
             ))}
           </ul>
           <Pagination label="Privacy request pages" onPageChange={setPage} pagination={result.pagination} />
-        </section>
+        </Card>
       ) : result ? <EmptyState title="No privacy requests yet">Create a minimal draft when you are ready to contact a service through its official channel.</EmptyState> : null}
     </PrivacyPageLayout>
   )

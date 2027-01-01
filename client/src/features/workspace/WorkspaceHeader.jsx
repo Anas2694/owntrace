@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useWorkspaceNavigate as useNavigate } from '../workspace/workspace-navigation.jsx'
 import useAuth from '../auth/useAuth.js'
 import './workspace.css'
 

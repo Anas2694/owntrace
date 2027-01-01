@@ -1,5 +1,6 @@
+import { PageHeader } from '../../ui/components.jsx'
 import { useDeferredValue, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '../workspace/workspace-navigation.jsx'
 import api from '../../services/api.js'
 import { formatAccountDate, formatEnum } from './account-format.js'
 import './accounts.css'
@@ -122,16 +123,7 @@ function AccountsPage() {
     <main className="accounts-page">
       <div className="accounts-shell">
 
-        <section className="accounts-intro" aria-labelledby="accounts-title">
-          <div>
-            <p className="accounts-eyebrow">Account inventory</p>
-            <h1 id="accounts-title">Accounts discovered from your connected sources.</h1>
-          </div>
-          <p>
-            Review evidence strength and activity signals without exposing raw email content.
-            Discovery is evidence-based and may not include every account you own.
-          </p>
-        </section>
+        <PageHeader id="accounts-title" eyebrow="Account inventory" title="Your accounts" description="Review the services discovered from your connected sources. Every finding includes its evidence and confidence." />
 
         <dl className="accounts-summary" aria-label="Account summary">
           <div><dt>Total discovered</dt><dd>{summary.total}</dd></div>

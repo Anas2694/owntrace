@@ -1,3 +1,4 @@
+import { Card } from '../../ui/components.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../services/api.js'
 import PrivacyPageLayout, { EmptyState, ErrorState, LoadingState, Pagination, StatusPill } from './PrivacyPageLayout.jsx'
@@ -71,9 +72,9 @@ function BreachesPage() {
     <PrivacyPageLayout
       description="OwnTrace separates verified breach records from security-related account metadata so a password-reset or alert email is never misrepresented as proof of a breach."
       eyebrow="Breaches"
-      title="No breach claim without a verified source."
+      title="Breach checks"
     >
-      <section className="privacy-card privacy-breach-check" aria-labelledby="breach-check-title">
+      <Card className="privacy-card privacy-breach-check" aria-labelledby="breach-check-title">
           <div className="privacy-section-heading">
             <div><p>Manual check</p><h2 id="breach-check-title">Check your OwnTrace account email</h2></div>
             <StatusPill tone={provider.status === 'BREACHES_FOUND' ? 'high' : provider.status === 'CLEAR' ? 'good' : 'medium'}>{formatEnum(provider.status)}</StatusPill>
@@ -91,12 +92,12 @@ function BreachesPage() {
           </div>
           {checkError ? <p className="privacy-error privacy-check-error" role="alert">{checkError}</p> : null}
           <p className="privacy-breach-disclaimer">Source: XposedOrNot. A verified breach record means the account email appeared in a known breach; it does not prove a current account compromise.</p>
-      </section>
+      </Card>
       {notice ? <p aria-live="polite" className="privacy-note">{notice}</p> : null}
       {loadError ? <ErrorState>{loadError} <button className="privacy-action" onClick={retryLoad} type="button">Retry</button></ErrorState> : null}
       {!result && !loadError ? <LoadingState>Loading breach and security status…</LoadingState> : null}
       {result?.breaches.length ? (
-        <section className="privacy-card" aria-labelledby="verified-breaches-title">
+        <Card className="privacy-card " aria-labelledby="verified-breaches-title">
           <div className="privacy-section-heading"><div><p>Verified check results</p><h2 id="verified-breaches-title">Known breaches</h2></div><StatusPill tone="high">{result.breachPagination.total} found</StatusPill></div>
           <ul className="privacy-list">
             {result.breaches.map((breach) => (
@@ -107,10 +108,10 @@ function BreachesPage() {
             ))}
           </ul>
           <Pagination label="Verified breach pages" onPageChange={setBreachPage} pagination={result.breachPagination} />
-        </section>
+        </Card>
       ) : result?.provider.status === 'CLEAR' ? <EmptyState title="No verified breaches found">No known breach records were found for your account email at the time of the check.</EmptyState> : null}
       {result?.securitySignals.length ? (
-        <section className="privacy-card" aria-labelledby="security-signals-title">
+        <Card className="privacy-card " aria-labelledby="security-signals-title">
           <div className="privacy-section-heading"><div><p>Not verified breaches</p><h2 id="security-signals-title">Security-related signals</h2></div><StatusPill tone="medium">Review only</StatusPill></div>
           <ul className="privacy-list">
             {result.securitySignals.map((signal) => (
@@ -121,7 +122,7 @@ function BreachesPage() {
             ))}
           </ul>
           <Pagination label="Security signal pages" onPageChange={setSignalPage} pagination={result.pagination} />
-        </section>
+        </Card>
       ) : result ? <EmptyState title="No security-related metadata signals">No security-alert or password-reset metadata signals are currently available. These signals remain separate from verified breach results.</EmptyState> : null}
     </PrivacyPageLayout>
   )

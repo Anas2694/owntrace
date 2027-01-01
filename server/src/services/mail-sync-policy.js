@@ -2,7 +2,7 @@ export const BATCH_LOCK_TIMEOUT_MS = 5 * 60 * 1000
 
 const publicationByUser = new Map()
 
-// Within the single API process, finish publishing a user's scan before a
+// Within one process, finish publishing a user's scan before a
 // cancellation or provider cleanup changes the records it is publishing.
 export async function withMailPublication(userId, operation) {
   const key = String(userId)
