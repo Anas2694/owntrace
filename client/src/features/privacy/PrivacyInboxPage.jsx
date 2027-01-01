@@ -1,3 +1,4 @@
+import { Card } from '../../ui/components.jsx'
 import { useCallback, useEffect, useState } from 'react'
 import api from '../../services/api.js'
 import PrivacyPageLayout, { EmptyState, ErrorState, LoadingState, Pagination, StatusPill } from './PrivacyPageLayout.jsx'
@@ -45,7 +46,7 @@ function PrivacyInboxPage() {
     <PrivacyPageLayout
       description="Review suggestions, record your progress, and return to unfinished tasks."
       eyebrow="Actions"
-      title="Take the next step on your terms."
+      title="Action inbox"
     >
       <p className="privacy-note">OwnTrace does not perform third-party account changes. Complete each step through the service’s official settings, then record your progress here.</p>
       <label className="privacy-filter-label">Show actions
@@ -56,7 +57,7 @@ function PrivacyInboxPage() {
       {error ? <><ErrorState>{error}</ErrorState><button className="privacy-action" onClick={() => setRefreshKey((value) => value + 1)} type="button">Retry actions</button></> : null}
       {!result && !error ? <LoadingState>Preparing your Privacy Inbox…</LoadingState> : null}
       {result?.actions.length ? (
-        <section className="privacy-card" aria-labelledby="privacy-inbox-list-title">
+        <Card className="privacy-card " aria-labelledby="privacy-inbox-list-title">
           <div className="privacy-section-heading"><h2 id="privacy-inbox-list-title">{formatEnum(statusFilter)}</h2><StatusPill>{result.pagination.total} actions</StatusPill></div>
           <ul className="privacy-list">
             {result.actions.map((action) => (
@@ -72,7 +73,7 @@ function PrivacyInboxPage() {
             ))}
           </ul>
           <Pagination label="Privacy Inbox pages" onPageChange={setPage} pagination={result.pagination} />
-        </section>
+        </Card>
       ) : result ? <EmptyState title="No actions in this view">Choose another status to find your other actions.</EmptyState> : null}
     </PrivacyPageLayout>
   )

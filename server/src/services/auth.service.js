@@ -1,3 +1,4 @@
+import TraceConversation from '../models/trace-conversation.model.js'
 import bcrypt from 'bcryptjs'
 import { getBcryptRounds } from '../config/auth.js'
 import AccountAction from '../models/account-action.model.js'
@@ -12,6 +13,7 @@ import MicrosoftSubscription from '../models/microsoft-subscription.model.js'
 import MicrosoftSyncJob from '../models/microsoft-sync-job.model.js'
 import Session from '../models/session.model.js'
 import User from '../models/user.model.js'
+import { drainBufferedOrderWrites } from './order-write-buffer.service.js'
 import AppError from '../utils/app-error.js'
 import { revokeGoogleAccessForUser } from './google-oauth.service.js'
 import { disconnectMicrosoft } from './microsoft-oauth.service.js'
@@ -93,7 +95,17 @@ async function deleteUserAccount(userId, password) {
     // The provider-owned data is removed again by the final local deletion phase.
   }
 
+  const { cancelOrderWork } = await import('./order-control.service.js')
+  await cancelOrderWork(userId)
+  const { removeTopKSource } = await import('./top-k.service.js')
+  await removeTopKSource(userId)
+  // Flush buffered writes first so a queued page cannot resurrect deleted data.
+  await drainBufferedOrderWrites()
+  const orderModels = await Promise.all(['order-event','order-scan','order-preference','order-receipt'].map(name => import(`../models/${name}.model.js`)))
+  const { default: OrderBudget } = await import('../models/order-budget.model.js')
   await Promise.all([
+    ...orderModels.map(({ default: Model }) => Model.deleteMany({ userId })),
+    OrderBudget.deleteMany({ owner: 'user:' + userId }),
     AccountAction.deleteMany({ userId }),
     AccountEvidence.deleteMany({ userId }),
     Account.deleteMany({ userId }),
@@ -105,6 +117,7 @@ async function deleteUserAccount(userId, password) {
     MicrosoftSubscription.deleteMany({ userId }),
     MicrosoftSyncJob.deleteMany({ userId }),
     Session.deleteMany({ userId }),
+    TraceConversation.deleteMany({ userId }),
     deleteRaphaelOwnedDataForUser(userId),
   ])
   await User.deleteOne({ _id: userId })

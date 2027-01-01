@@ -1,3 +1,4 @@
+import { Card } from '../../ui/components.jsx'
 import { useEffect, useState } from 'react'
 import api from '../../services/api.js'
 import PrivacyPageLayout, { EmptyState, ErrorState, LoadingState, StatusPill } from './PrivacyPageLayout.jsx'
@@ -21,20 +22,20 @@ function PrivacyHealthPage() {
     <PrivacyPageLayout
       description="A deterministic estimate based on current account confidence, dormancy, and open recommendation priority. The same inputs always produce the same result."
       eyebrow="Privacy Health"
-      title="A transparent score, not a security audit."
+      title="Privacy health"
     >
       {error ? <ErrorState>{error}</ErrorState> : null}
       {!health && !error ? <LoadingState>Calculating Privacy Health…</LoadingState> : null}
       {health?.score === null ? <EmptyState title="Not enough data">{health.summary}</EmptyState> : null}
       {health?.score !== null && health ? (
         <div className="privacy-grid">
-          <section className="privacy-card is-narrow" aria-labelledby="health-score-title">
+          <Card className="privacy-card is-narrow" aria-labelledby="health-score-title">
             <p className="privacy-card-label">Current estimate</p>
             <h2 id="health-score-title">Privacy Health</h2>
             <div className="privacy-score" aria-label={`Privacy Health ${health.score} out of 100`}>{health.score}</div>
             <StatusPill tone="good">{formatEnum(health.confidence)}</StatusPill>
-          </section>
-          <section className="privacy-card is-wide" aria-labelledby="health-factors-title">
+          </Card>
+          <Card className="privacy-card is-wide" aria-labelledby="health-factors-title">
             <div className="privacy-section-heading"><div><p>Explainable calculation</p><h2 id="health-factors-title">Current penalty factors</h2></div></div>
             <ul className="privacy-list">
               {health.factors.map((factor) => (
@@ -42,7 +43,7 @@ function PrivacyHealthPage() {
               ))}
             </ul>
             <p className="privacy-note">{health.summary}</p>
-          </section>
+          </Card>
         </div>
       ) : null}
     </PrivacyPageLayout>

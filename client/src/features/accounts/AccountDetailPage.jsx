@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { Link } from '../workspace/workspace-navigation.jsx'
 import api from '../../services/api.js'
 import { formatAccountDate, formatEnum, getEvidenceLabel } from './account-format.js'
 import './accounts.css'
@@ -71,7 +72,7 @@ function AccountDetailPage() {
           </section>
         ) : (
           <>
-            <section className="account-detail-hero" aria-labelledby="account-detail-title">
+            <section className="account-detail-hero" aria-labelledby="account-detail-title" data-trace-entity={account.id}>
               <span className="account-monogram" aria-hidden="true">
                 {account.serviceName?.charAt(0).toUpperCase() || '?'}
               </span>

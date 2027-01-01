@@ -1,8 +1,9 @@
+import { PageHeader } from '../../ui/components.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { Link } from '../workspace/workspace-navigation.jsx'
 import api from '../../services/api.js'
 import useAuth from '../auth/useAuth.js'
-import useBackgroundScanStatus from '../mail/useBackgroundScanStatus.js'
 import PrivacyWorkspace from '../privacy/PrivacyWorkspace.jsx'
 import './google-connection.css'
 
@@ -33,7 +34,6 @@ function getSyncTitle(sync, isSyncing) {
   if (sync.status === 'COMPLETED') return 'Scan complete'
   if (sync.status === 'CANCELLED') return 'Scan cancelled'
   if (sync.status === 'FAILED') return 'Scan needs attention'
-  if (sync.background) return 'Scanning in the background'
   if (sync.status === 'QUEUED') return 'Ready to resume'
   return 'Finishing the current batch'
 }
@@ -86,7 +86,6 @@ function GmailConnectionPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isDisconnecting, setIsDisconnecting] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
-  const [isCancelling, setIsCancelling] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -97,8 +96,8 @@ function GmailConnectionPage() {
     setSearchParams(nextSearchParams, { replace: true })
   }, [searchParams, setSearchParams])
 
-  const loadConnection = useCallback(async ({ clearError = true, quiet = false, isCurrent = () => true } = {}) => {
-    if (!quiet) setIsLoading(true)
+  const loadConnection = useCallback(async ({ clearError = true } = {}) => {
+    setIsLoading(true)
     if (clearError) setError('')
 
     try {
@@ -106,23 +105,18 @@ function GmailConnectionPage() {
         api.get('/google/connection'),
         api.get('/google/sync'),
       ])
-      if (!isCurrent()) return
-      if (quiet) setError('')
       setGoogleState(connectionResponse.data.google)
       setSync(syncResponse.data.sync)
       if (syncResponse.data.sync?.status === 'COMPLETED') await restoreSession({ showLoading: false })
     } catch (requestError) {
-      if (!isCurrent()) return
       setError(
         requestError.response?.data?.message ||
           'OwnTrace could not load the Google connection. Try again.',
       )
     } finally {
-      if (!quiet) setIsLoading(false)
+      setIsLoading(false)
     }
   }, [restoreSession])
-
-  useBackgroundScanStatus(sync, isDisconnecting || isSyncing || isCancelling, loadConnection)
 
   useEffect(() => {
     stopSyncRef.current = false
@@ -130,6 +124,18 @@ function GmailConnectionPage() {
     loadConnection()
     return () => { stopSyncRef.current = true }
   }, [loadConnection])
+
+  useEffect(() => {
+    if (!['QUEUED', 'SCANNING', 'PROCESSING'].includes(sync?.status) || isSyncing || isDisconnecting) return undefined
+    const timer = window.setInterval(async () => {
+      try {
+        const response = await api.get('/google/sync')
+        setSync(response.data.sync)
+        if (response.data.sync?.status === 'COMPLETED') await restoreSession({ showLoading: false })
+      } catch {}
+    }, 2500)
+    return () => window.clearInterval(timer)
+  }, [sync?.status, isSyncing, isDisconnecting, restoreSession])
 
   async function handleDisconnect() {
     stopSyncRef.current = true
@@ -157,8 +163,9 @@ function GmailConnectionPage() {
     setError('')
 
     try {
-      while (currentSync?.status === 'QUEUED' && !stopSyncRef.current) {
-        const response = await api.post('/google/sync/next')
+      while (['QUEUED', 'SCANNING', 'PROCESSING'].includes(currentSync?.status) && !stopSyncRef.current) {
+        await new Promise(resolve => window.setTimeout(resolve, 2000))
+        const response = await api.get('/google/sync')
         if (stopSyncRef.current) return
         currentSync = response.data.sync
         setSync(currentSync)
@@ -185,8 +192,7 @@ function GmailConnectionPage() {
       const response = await api.post('/google/sync')
       if (stopSyncRef.current) return
       setSync(response.data.sync)
-      if (response.data.sync?.background) setIsSyncing(false)
-      else await runSyncBatches(response.data.sync)
+      await runSyncBatches(response.data.sync)
     } catch (requestError) {
       setError(
         requestError.response?.data?.message ||
@@ -198,7 +204,6 @@ function GmailConnectionPage() {
 
   async function handleCancelSync() {
     stopSyncRef.current = true
-    setIsCancelling(true)
 
     try {
       const response = await api.delete('/google/sync')
@@ -208,8 +213,6 @@ function GmailConnectionPage() {
       setError(
         requestError.response?.data?.message || 'OwnTrace could not cancel the scan. Try again.',
       )
-    } finally {
-      setIsCancelling(false)
     }
   }
 
@@ -228,16 +231,7 @@ function GmailConnectionPage() {
           </nav>
         </header>
 
-        <section className="google-intro" aria-labelledby="google-title">
-          <p className="google-eyebrow">Google connection</p>
-          <h1 ref={titleRef} id="google-title" tabIndex="-1">
-            Find account clues in Gmail.
-          </h1>
-          <p>
-            OwnTrace requests metadata access for account discovery, not permission to send,
-            modify, or delete mail. Google will show the exact consent request before access.
-          </p>
-        </section>
+        <PageHeader id="google-title" eyebrow="Connections / Gmail" title="Gmail connection" description="Find account clues using mail metadata. OwnTrace cannot send, modify, or delete your mail." titleRef={titleRef} titleTabIndex={-1} />
 
         {callbackStatus && callbackMessages[callbackStatus] ? (
           <p className={`google-notice ${callbackStatus === 'connected' ? 'is-success' : ''}`} role="status">
@@ -263,6 +257,7 @@ function GmailConnectionPage() {
             <dl className="google-connection-details">
               <div><dt>Connected</dt><dd>{formatDate(connection.connectedAt)}</dd></div>
               <div><dt>Last metadata sync</dt><dd>{formatDate(connection.lastSyncAt)}</dd></div>
+              <div><dt>Automatic updates</dt><dd>{connection.pushStatus === 'ACTIVE' ? 'On' : connection.pushStatus === 'ERROR' ? 'Needs setup' : 'Not configured'}</dd></div>
               <div><dt>Gmail access</dt><dd>Metadata only</dd></div>
             </dl>
           ) : null}
@@ -299,12 +294,11 @@ function GmailConnectionPage() {
                 {' '}email metadata records per scan, {googleState.syncPolicy.batchSize} at a time, and can
                 finish sooner when no more results remain. It safely deduplicates messages already seen.
                 A saved clue represents one message, not one discovered account. The scan stops when it reaches this limit or runs out of results.
-                {sync?.background && ['QUEUED', 'SCANNING', 'PROCESSING'].includes(sync.status) ? ' You can leave this page while OwnTrace scans.' : ''}
               </p>
             </div>
             <dl>
               <div><dt>Email metadata checked</dt><dd>{sync?.processedCount ?? 0}</dd></div>
-              <div><dt>New clues saved</dt><dd>{sync?.storedCount ?? 0}</dd></div>
+              <div><dt>Signals queued</dt><dd>{sync?.storedCount ?? 0}</dd></div>
             </dl>
             {sync?.lastErrorCode ? (
               <p className="google-configuration-note">
@@ -315,7 +309,7 @@ function GmailConnectionPage() {
               {sync?.status === 'COMPLETED' ? (
                 <Link className="google-primary-action" to="/accounts">Review discovered accounts</Link>
               ) : null}
-              {sync?.background && ['QUEUED', 'SCANNING', 'PROCESSING'].includes(sync.status) ? null : sync?.status === 'QUEUED' && !isSyncing ? (
+              {sync?.status === 'QUEUED' && !isSyncing ? (
                 <button className="google-primary-action" type="button" disabled={isDisconnecting || connection.status === 'NEEDS_RECONNECT'} onClick={() => runSyncBatches(sync)}>
                   Resume scan
                 </button>
@@ -324,8 +318,8 @@ function GmailConnectionPage() {
                   {isSyncing ? 'Scanning metadata…' : sync?.status === 'COMPLETED' ? 'Check for newer messages' : 'Start metadata scan'}
                 </button>
               )}
-              {['QUEUED', 'SCANNING', 'PROCESSING'].includes(sync?.status) ? <button type="button" disabled={isDisconnecting || isCancelling} onClick={handleCancelSync}>Cancel scan</button> : null}
-              {!isSyncing && !isCancelling && !sync?.background ? <button type="button" onClick={() => loadConnection()}>Refresh status</button> : null}
+              {['QUEUED', 'SCANNING', 'PROCESSING'].includes(sync?.status) ? <button type="button" disabled={isDisconnecting} onClick={handleCancelSync}>Cancel scan</button> : null}
+              {!isSyncing ? <button type="button" onClick={() => loadConnection()}>Refresh status</button> : null}
             </div>
           </section>
         ) : null}

@@ -4,6 +4,12 @@
 
 OwnTrace is a personal digital identity and privacy control platform. It helps users discover where their online identity exists, understand privacy and security risks, prioritize what matters, take action, and monitor changes. It takes your scattered digital traces, processes them locally where possible, and provides exactly the insight you need to reclaim your privacy.
 
+## Optional features
+
+The default connection uses metadata for discovery. Top K requires additional read access and separate consent for limited email excerpts. Orders and job timelines can contain incomplete or inferred results. TRACE sends questions and relevant records to the selected conversation provider after approval. The dashboard remains available without AI configuration.
+
+See [architecture](docs/ARCHITECTURE.md) for processing details and [deployment](DEPLOY.md) for the optional split services. For local development the default combined server runs the mail worker. If you split the services, start the worker alongside the API so queued scans can progress.
+
 ## System Architecture
 
 ```mermaid

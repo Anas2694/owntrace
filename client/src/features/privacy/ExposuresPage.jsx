@@ -1,3 +1,4 @@
+import { Card } from '../../ui/components.jsx'
 import { useEffect, useState } from 'react'
 import api from '../../services/api.js'
 import PrivacyPageLayout, { EmptyState, ErrorState, LoadingState, Pagination, StatusPill } from './PrivacyPageLayout.jsx'
@@ -22,13 +23,13 @@ function ExposuresPage() {
     <PrivacyPageLayout
       description="A review queue derived from your discovered services, activity inference, and security metadata. It does not claim that personal data is publicly exposed."
       eyebrow="Exposures"
-      title="Review where your digital identity appears."
+      title="Digital exposure"
     >
       <p className="privacy-note">Every item is an OwnTrace account-evidence signal. Public exposure remains unverified until a dedicated source is integrated.</p>
       {error ? <ErrorState>{error}</ErrorState> : null}
       {!result && !error ? <LoadingState>Loading exposure review signals…</LoadingState> : null}
       {result?.exposureSignals.length ? (
-        <section className="privacy-card" aria-labelledby="exposure-list-title">
+        <Card className="privacy-card " aria-labelledby="exposure-list-title">
           <div className="privacy-section-heading"><div><p>Evidence-based review</p><h2 id="exposure-list-title">Service footprint</h2></div><StatusPill>{result.pagination.total} services</StatusPill></div>
           <ul className="privacy-list">
             {result.exposureSignals.map((signal) => (
@@ -39,7 +40,7 @@ function ExposuresPage() {
             ))}
           </ul>
           <Pagination label="Exposure review pages" onPageChange={setPage} pagination={result.pagination} />
-        </section>
+        </Card>
       ) : result ? <EmptyState title="No account evidence yet">Complete a mail metadata scan to build the service footprint.</EmptyState> : null}
     </PrivacyPageLayout>
   )
