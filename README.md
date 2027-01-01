@@ -31,7 +31,7 @@ flowchart LR
 
 ## Status
 
-**Completed** · [Open OwnTrace](https://owntrace2.duckdns.org/)
+**Completed** · [Open OwnTrace](https://owntrace.pages.dev/)
 
 OwnTrace uses Gmail and Outlook message headers to help users find accounts and subscriptions. Users can explore their identity graph, check for known breaches, and prioritize cleanup tasks in the Privacy Inbox.
 
