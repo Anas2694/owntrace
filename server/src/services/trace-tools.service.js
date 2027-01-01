@@ -36,82 +36,11 @@ const definitions = [
   ['show_subscriptions', 'Retrieve subscription signals and open the live subscriptions page when requested.', {}],
   ['focus_entity', 'Show and highlight a specific owned account or subscription returned by retrieval; resolve its actual page on server.', { entityType: { type: 'string', enum: ['account', 'subscription'] }, entityId: id }],
 ]
-const traceTools = definitions.map(([name, description, properties]) => ({ type: 'function', function: { name, description, strict: true, parameters: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false } } }))
-const planFamilies = ['accounts', 'subscriptions', 'orders', 'applications', 'opportunities', 'mailInsights', 'actions', 'health', 'security', 'status']
-const tracePlanTool = { type: 'function', function: { name: 'plan_trace_retrieval', description: 'Identify which current private OwnTrace record families are needed to answer the latest request. Use applications for actual jobs the user applied to or their status updates; use opportunities only for alerts/invitations to apply. Use an empty array for greetings, general explanations and hypothetical questions that need no saved records. This only plans retrieval; it does not answer or read data.', strict: true, parameters: { type: 'object', properties: { requiredFamilies: { type: 'array', items: { type: 'string', enum: planFamilies } } }, required: ['requiredFamilies'], additionalProperties: false } } }
-// Near-miss family names that non-strict providers send (for example "jobs" or "subs"). Keys are
-// lowercase with separators removed; values must be real planFamilies entries.
-const planFamilyAliases = {
-  account: 'accounts', logins: 'accounts', login: 'accounts', services: 'accounts', profiles: 'accounts',
-  subscription: 'subscriptions', subs: 'subscriptions', sub: 'subscriptions', billing: 'subscriptions', memberships: 'subscriptions', renewals: 'subscriptions',
-  order: 'orders', purchases: 'orders', purchase: 'orders', deliveries: 'orders', delivery: 'orders', shipments: 'orders', packages: 'orders',
-  application: 'applications', jobs: 'applications', job: 'applications', jobapplications: 'applications', jobapplication: 'applications', applied: 'applications',
-  opportunity: 'opportunities', jobopportunities: 'opportunities', jobalerts: 'opportunities', recommendations: 'opportunities', invitations: 'opportunities',
-  mailinsight: 'mailInsights', mailinsights: 'mailInsights', mail: 'mailInsights', emails: 'mailInsights', email: 'mailInsights', insights: 'mailInsights', topk: 'mailInsights',
-  action: 'actions', accountactions: 'actions', privacyinbox: 'actions', recommendedactions: 'actions',
-  privacyhealth: 'health', healthscore: 'health',
-  breaches: 'security', breach: 'security', exposures: 'security', securityfindings: 'security',
-  workspacestatus: 'status', scan: 'status', scans: 'status', scanstatus: 'status', connections: 'status', connection: 'status',
-}
-function normalizePlanFamily(family) {
-  if (typeof family !== 'string' || family.length > 60) return family
-  if (planFamilies.includes(family)) return family
-  const key = family.toLowerCase().replace(/[^a-z]/g, '')
-  return planFamilies.find(item => item.toLowerCase() === key) || planFamilyAliases[key] || family
-}
-function validateTracePlan(args) {
-  if (!args || typeof args !== 'object' || Array.isArray(args) || Object.keys(args).length !== 1 || !Array.isArray(args.requiredFamilies) || args.requiredFamilies.length > planFamilies.length * 2) throw new AppError('TRACE could not validate its retrieval plan.', 502, 'TRACE_PLAN_INVALID')
-  const families = [...new Set(args.requiredFamilies.map(normalizePlanFamily))]
-  if (families.length > planFamilies.length || families.some(family => !planFamilies.includes(family))) throw new AppError('TRACE could not validate its retrieval plan.', 502, 'TRACE_PLAN_INVALID')
-  return families
-}
-
-// Server-owned coverage describes actual reads, including reads nested in presentation tools.
-function traceToolCoverage(name,args={}) {
-  if(['query_orders','get_order','open_order'].includes(name))return ['orders']
-  if(name==='query_mail_insights')return !['jobs',''].includes(args.category) ? ['mailInsights'] : args.kind === 'applications' ? ['applications','mailInsights'] : args.kind === 'opportunities' ? ['opportunities','mailInsights'] : ['applications','opportunities','mailInsights']
-  if(['query_accounts','get_account','open_account'].includes(name))return ['accounts']
-  if(['query_subscriptions','show_subscriptions'].includes(name))return ['subscriptions']
-  if(name==='focus_entity')return [args.entityType==='account'?'accounts':'subscriptions']
-  if(name==='workspace_status')return ['status']
-  if(name==='privacy_overview')return [args.section]
-  if(name==='finish_answer' && args.presentation==='preview') {
-    if(args.view==='account')return ['accounts']
-    if(['subscription','subscriptions'].includes(args.view))return ['subscriptions']
-  }
-  return []
-}
-function traceToolsForCoverage(requiredFamilies = []) {
-  const families = {
-    query_accounts: ['accounts'], get_account: ['accounts'], open_account: ['accounts'], focus_entity: ['accounts','subscriptions'],
-    query_subscriptions: ['subscriptions'], show_subscriptions: ['subscriptions'], query_orders: ['orders'], get_order: ['orders'], open_order: ['orders'],
-    query_mail_insights: ['applications','opportunities','mailInsights'], privacy_overview: ['actions','health','security'], workspace_status: ['status'],
-  }
-  const always = new Set(['finish_answer','calculate','navigate_to_page','close_preview'])
-  const required = new Set(requiredFamilies)
-  return traceTools.filter(tool => always.has(tool.function.name) || (families[tool.function.name] || []).some(family => required.has(family))).map(providerTool)
-}
-
-// Strict function schemas on Azure/OpenAI reject several JSON-Schema keywords (for example
-// maxLength), which failed every tool round with a provider 400. Bounds stay enforced by
-// validateTool on the server; the provider only receives the portable subset.
-const providerOnlyDropped = new Set(['maxLength', 'minLength', 'minimum', 'maximum', 'minItems', 'maxItems', 'pattern'])
-function portableSchema(value) {
-  if (Array.isArray(value)) return value.map(portableSchema)
-  if (!value || typeof value !== 'object') return value
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !providerOnlyDropped.has(key)).map(([key, item]) => [key, key === 'properties' ? Object.fromEntries(Object.entries(item).map(([name, rule]) => [name, portableSchema(rule)])) : portableSchema(item)]))
-}
-function providerTool(tool) {
-  return { ...tool, function: { ...tool.function, parameters: portableSchema(tool.function.parameters) } }
-}
-
-// Models (notably Mercury, which does not enforce strict schemas) often omit optional-looking
-// fields, send null, send "2" for a page or use near-miss values. Repair only unambiguous
-// shapes before strict validation, instead of rejecting the call and burning a tool round.
+const actionSpecs = definitions.map(([name, description, properties]) => ({ type: 'function', function: { name, description, strict: true, parameters: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false } } }))
 const statusAliases = { rejection: 'rejected', rejections: 'rejected', reject: 'rejected', declined: 'rejected', interviews: 'interview', interviewing: 'interview', interview_scheduled: 'interview', offers: 'offer', assessments: 'assessment', test: 'assessment', applied: 'application_received', application: 'application_received', applications: 'application_received', withdrawal: 'withdrawn', withdraw: 'withdrawn', all: '', any: '' }
 const genericSearchWords = { query_accounts: /\b(accounts?|subscriptions?|logins?|profiles?)\b/gi, query_mail_insights: /\b(applications?|jobs?|e-?mails?|mails?|updates?|status(es)?)\b/gi, query_orders: /\b(orders?|purchases?|deliver(y|ies)|shipments?|packages?|my)\b/gi, query_subscriptions: /\b(subscriptions?|subs|plans?|memberships?|billing|my)\b/gi }
 function normalizeToolArgs(name, raw) {
-  const tool = traceTools.find((item) => item.function.name === name)
+  const tool = actionSpecs.find((item) => item.function.name === name)
   if (!tool || !raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
   const fields = tool.function.parameters.properties
   // Unknown keys are kept so validation still rejects them.
@@ -158,7 +87,7 @@ function parseToolArguments(raw) {
 }
 
 function validateTool(name, args) {
-  const tool = traceTools.find((item) => item.function.name === name)
+  const tool = actionSpecs.find((item) => item.function.name === name)
   if (!tool || !args || typeof args !== 'object' || Array.isArray(args)) throw new AppError('Unsupported TRACE tool.', 400, 'INVALID_TRACE_TOOL')
   const fields = tool.function.parameters.properties
   if (Object.keys(args).some((key) => !Object.hasOwn(fields, key)) || Object.keys(fields).some((key) => !Object.hasOwn(args, key))) throw new AppError('Invalid TRACE tool parameters.', 400, 'INVALID_TRACE_TOOL')
@@ -262,6 +191,6 @@ async function executeTraceTool(userId, name, args) {
     data = { page: args.page }
     actions.push({ type: 'navigate_to_page', page: args.page })
   }
-  return { coverage:traceToolCoverage(name,args), resultSummary:summarizeTraceResult(data), query:args, data, sources, actions, retrievedAt: new Date().toISOString() }
+  return { resultSummary:summarizeTraceResult(data), query:args, data, sources, actions, retrievedAt: new Date().toISOString() }
 }
-export { executeTraceTool, traceTools, traceToolsForCoverage, validateTool, normalizeToolArgs, mailStatuses, parseToolArguments, traceToolCoverage, tracePlanTool, validateTracePlan, pages, mailInsightAction }
+export { executeTraceTool, validateTool, normalizeToolArgs, mailStatuses, parseToolArguments, pages, mailInsightAction }

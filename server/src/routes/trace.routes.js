@@ -9,6 +9,7 @@ import Conversation from '../models/trace-conversation.model.js'
 import User from '../models/user.model.js'
 import { executeTrace, waitForTraceDrain } from '../services/trace-execution.service.js'
 import { checkTraceConsent as checkConsent } from '../services/trace-consent.service.js'
+import { dailyQuestionLimit, takeQuestion } from '../services/trace-quota.service.js'
 import { SESSION_COOKIE_NAME } from '../config/auth.js'
 import { getTraceLimits, getTraceProviderConfig, getTraceProviderName } from '../services/trace-provider.service.js'
 import { executeTraceTool, normalizeToolArgs, mailStatuses } from '../services/trace-tools.service.js'
@@ -27,12 +28,23 @@ async function owned(request) {
   if (!item) throw new AppError('Conversation not found.', 404, 'TRACE_NOT_FOUND')
   return item
 }
+async function failTurnAndReleaseLock({ conversationId, userId, leaseId, messageId }) {
+  await Conversation.updateOne({ _id: conversationId, userId, leaseId }, { $set: { 'messages.$[turn].status': 'failed', leaseId: null, leaseUntil: null } }, { arrayFilters: [{ 'turn._id': messageId }] })
+}
+async function countQuestionOrReleaseLock(turn) {
+  try {
+    if (!await takeQuestion(turn.userId)) throw new AppError(`You have used your ${dailyQuestionLimit()} TRACE questions for today. More tomorrow.`, 429, 'TRACE_DAILY_LIMIT')
+  } catch (error) {
+    await failTurnAndReleaseLock(turn)
+    throw error
+  }
+}
 router.get('/status', (_request, response) => {
   let configured = true
   try { getTraceProviderConfig() } catch { configured = false }
   let provider
   try { provider = getTraceProviderName() } catch { provider = 'unavailable' }
-  const label=provider === 'azure' ? 'Azure OpenAI' : provider === 'inception' ? 'Inception Labs' : 'AI provider'
+  const label=provider === 'azure' ? 'Azure OpenAI' : provider === 'inception' ? 'Inception Labs' : provider === 'bedrock' ? 'AWS' : 'AI provider'
   response.json({configured,provider,providerLabel:label,consentEnabled:hasTraceConsent(_request.user,provider)})
 })
 const consentBody = Joi.object({ provider: Joi.string().valid('azure', 'inception'), enabled: Joi.boolean().strict().required() })
@@ -100,11 +112,13 @@ router.post('/conversations/:id/messages', limiter, validate(messageBody), async
     ...(!retry ? { $push: { messages: { _id: messageId, role: 'user', content: content.trim(), status: 'pending' } } } : {}),
   }, { returnDocument: 'after', ...(retry ? { arrayFilters: [{ 'turn._id': messageId }] } : {}) })
   if (!locked) throw new AppError('TRACE is already answering in this conversation.', 409, 'TRACE_BUSY')
+  await countQuestionOrReleaseLock({ conversationId: conversation.id, userId: request.auth.userId, leaseId, messageId })
   const controller = new AbortController()
   const deadlineAt = Date.now() + turnTimeoutMs
   const timer = setTimeout(() => controller.abort(), turnTimeoutMs)
   const disconnect = () => { if (!response.writableEnded) controller.abort() }
   response.on('close', disconnect)
+  if (response.destroyed) controller.abort()
   const streaming = request.get('accept')?.includes('text/event-stream')
   const emit = streaming ? (event, data) => {
     if (response.destroyed || response.writableEnded) return

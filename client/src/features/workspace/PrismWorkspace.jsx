@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { DemoContext } from '../../demo/context.js'
 import WorkspaceShell from '../../demo/WorkspaceShell.jsx'
@@ -10,16 +10,15 @@ import '../../demo/polish.css'
 import '../../demo/prism-bits.css'
 import '../../demo/navigation.css'
 import './prism-live.css'
-import './prism-pane-responsive.css'
 import api from '../../services/api.js'
 import useAuth from '../auth/useAuth.js'
-import { EmbeddedWorkspaceContext, LegacyShellContext, useWorkspaceNavigate } from './workspace-navigation.jsx'
+import { LegacyShellContext, useWorkspaceNavigate } from './workspace-navigation.jsx'
 import { accountView, actionView, date, label, subscriptionView } from './prism-data.js'
 import useMailRefresh from './use-mail-refresh.js'
 
 const pageSize = (params, sizes) => sizes.includes(Number(params.get('perPage'))) ? Number(params.get('perPage')) : sizes[0]
 function PrismWorkspace({ children, section, entityId }) {
-  const embedded = useContext(EmbeddedWorkspaceContext), { user, logout } = useAuth()
+  const { user, logout } = useAuth()
   const routeParams=useParams(), id=entityId || routeParams.id, [params,setParams]=useSearchParams()
   const navigate = useWorkspaceNavigate()
   const [stored, setResult] = useState(null), [error, setError] = useState(''), [version, setVersion] = useState(0)
@@ -96,7 +95,7 @@ function PrismWorkspace({ children, section, entityId }) {
   const content = error ? <section role="alert" className="dx-panel"><h1>Workspace unavailable</h1><p>{error}</p><ActionButton onClick={() => setVersion(value => value+1)}>Retry</ActionButton></section>
     : !result ? <div className="dx-panel" role="status"><span className="dx-loading" /> Loading your workspace…</div> : <div aria-busy={fetching}>{fetching ? <span className="prism-refresh-status" role="status">Updating workspace…</span> : null}{children}</div>
   // Suppress only legacy shells; keep actual navigation context unchanged.
-  return <DemoContext value={value}><LegacyShellContext value={true}><div className="dx-design-scope prism-authenticated" data-design="prism">{embedded ? <div className="dx-app prism-embedded-content">{content}</div> : <WorkspaceShell>{content}</WorkspaceShell>}
+  return <DemoContext value={value}><LegacyShellContext value={true}><div className="dx-design-scope prism-authenticated" data-design="prism"><WorkspaceShell>{content}</WorkspaceShell>
     {notice ? <p className="dx-toast" role="status">{notice}<button type="button" aria-label="Dismiss notice" onClick={() => setNotice('')}>×</button></p> : null}
     {modal?.type === 'action' ? <ActionReview action={actions.find(action => action.id === modal.id)} close={() => setDialog(null)} saved={() => { setDialog(null);setVersion(value=>value+1) }} /> : null}
   </div></LegacyShellContext></DemoContext>

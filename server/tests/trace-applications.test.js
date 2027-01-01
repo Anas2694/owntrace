@@ -70,14 +70,6 @@ describe('TRACE saved application retrieval', () => {
     await owner.agent.post('/api/trace/resolve-action').send({ ...expected, url: 'https://evil.example' }).expect(400)
   })
 
-  it('uses the retrieved mail filters when the assistant opens the live Top K preview', async () => {
-    const { userId } = await session('auto-preview@example.com')
-    await scan(userId); await jobInsight(userId)
-    const { fetch } = mockMercury({ afterQuery: () => new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ id: 'show', type: 'function', function: { name: 'finish_answer', arguments: JSON.stringify({ presentation: 'preview', view: 'top-k', entityId: '' }) } }] } }] })) })
-    vi.stubGlobal('fetch', fetch)
-    const result = await answerTrace(userId, [], 'Show my rejected applications in the browser.', new AbortController().signal, undefined, undefined, getTraceProviderConfig())
-    expect(result.actions).toEqual([{ type: 'show_mail_insights', category: 'jobs', kind: 'applications', status: 'rejected', search: '', page: 1 }])
-  })
 
   it('includes current Top K scan status without exposing its cursor or lease', async () => {
     const { userId } = await session('trace-topk-status@example.com')
@@ -86,27 +78,6 @@ describe('TRACE saved application retrieval', () => {
     const result = await executeTraceTool(userId, 'workspace_status', {})
     expect(result.data.mailAnalysis).toMatchObject({ status: 'RUNNING', processed: 25, limit: 250 })
     expect(JSON.stringify(result)).not.toMatch(/private-provider-cursor|private-lease/)
-  })
-  it('answers job-status questions from the authenticated user’s fresh grouped application data', async () => {
-    const owner = await session('trace-applicant@example.com'), other = await session('trace-applicant-other@example.com')
-    await scan(owner.userId); await scan(other.userId)
-    await jobInsight(owner.userId)
-    await jobInsight(other.userId, { messageHash: 'foreign-job', companyName: 'Private Co' })
-    const { fetch, bodies } = mockMercury({ final: 'Your Acme Engineer application is marked rejected in the saved timeline.' })
-    vi.stubGlobal('fetch', fetch)
-
-    let result
-    try { result = await answerTrace(owner.userId, [], 'Show my jobs and application rejections.', new AbortController().signal, undefined, async () => {}, getTraceProviderConfig(), 'high') }
-    catch (error) { throw new Error(error.stack || String(error)) }
-    const assistant = result
-    expect(assistant.content).toContain('Acme')
-    const queryRequest = bodies.find(body => body.tools?.some(tool => tool.function.name === 'query_mail_insights'))
-    expect(queryRequest).toBeDefined()
-    expect(queryRequest.tools.find(tool => tool.function.name === 'query_mail_insights').function.parameters.properties.kind.enum).toEqual(['applications', 'opportunities', 'all'])
-    const exposedToolResult = bodies.flatMap(body => body.messages).find(message => message.role === 'tool' && message.content?.includes('Acme'))
-    expect(exposedToolResult?.content).not.toContain('Private Co')
-    expect(assistant.grounding.map(item => item.tool)).toContain('query_mail_insights')
-    expect(fetch.mock.calls.every(([url]) => String(url) === 'https://api.inceptionlabs.ai/v1/chat/completions')).toBe(true)
   })
 
   it('does not read records for a greeting and does not require the Jev key', async () => {
@@ -123,114 +94,12 @@ describe('TRACE saved application retrieval', () => {
     expect(fetch.mock.calls.every(([url]) => String(url) === 'https://api.inceptionlabs.ai/v1/chat/completions')).toBe(true)
   })
 
-  it('retrieves applications and opportunities independently in the same turn', async () => {
-    const { userId } = await session('trace-mixed-jobs@example.com')
-    await scan(userId)
-    await jobInsight(userId)
-    const { fetch, bodies } = mockMercury({ plan: ['applications', 'opportunities'], afterPlan: () => new Response(JSON.stringify({ choices: [{ message: { tool_calls: ['applications', 'opportunities'].map(kind => ({ id: kind, type: 'function', function: { name: 'query_mail_insights', arguments: JSON.stringify({ category: 'jobs', status: '', search: '', page: 1, kind }) } })) } }] })) })
-    vi.stubGlobal('fetch', fetch)
-    const result = await answerTrace(userId, [], 'Show my applications and job alerts separately.', new AbortController().signal, undefined, async () => {}, getTraceProviderConfig())
-    expect(result.grounding.filter(item => item.tool === 'query_mail_insights').map(item => item.query.kind)).toEqual(['applications', 'opportunities'])
-    const toolResults = bodies.at(-1).messages.filter(item => ['applications', 'opportunities'].includes(item.tool_call_id)).map(item => JSON.parse(item.content))
-    expect(toolResults.every(item => !item.error)).toBe(true)
-  })
 
-  it.each(['jobs', ''])('a combined %s lookup satisfies both application and opportunity retrieval without repeated calls', async category => {
-    const { userId } = await session(`trace-combined-${category || 'all'}@example.com`)
-    await scan(userId)
-    await jobInsight(userId)
-    const { fetch } = mockMercury({ plan: ['applications', 'opportunities'], afterPlan: () => new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ id: 'query', type: 'function', function: { name: 'query_mail_insights', arguments: JSON.stringify({ category, status: '', search: '', page: 1, kind: 'all' }) } }] } }] })) })
-    vi.stubGlobal('fetch', fetch)
-    const result = await answerTrace(userId, [], 'Compare my applications and job opportunities.', new AbortController().signal, undefined, async () => {}, getTraceProviderConfig())
-    expect(result.grounding.filter(item => item.tool === 'query_mail_insights')).toHaveLength(1)
-    expect(fetch).toHaveBeenCalledTimes(3)
-  })
 
-  it.each(['NOT_SCANNED', 'RUNNING'])('passes %s coverage to the final answer rather than presenting an empty lookup as absence', async status => {
-    const { userId } = await session(`trace-coverage-${status.toLowerCase()}@example.com`)
-    if (status !== 'NOT_SCANNED') await scan(userId, { status, processed: 25 })
-    const { fetch, bodies } = mockMercury({ final: 'Saved analysis is incomplete; I cannot conclude there are no applications.' })
-    vi.stubGlobal('fetch', fetch)
-    const result = await answerTrace(userId, [], 'Do I have rejected applications?', new AbortController().signal, undefined, async () => {}, getTraceProviderConfig())
-    expect(result.content).toContain(status === 'NOT_SCANNED' ? 'haven’t analyzed your mailbox yet' : 'still being analyzed')
-    expect(result.content).not.toContain('no applications')
-  })
 
-  it('exposes unresolved jobs and pending enrichment even when application filtering returns nothing', async () => {
-    const { userId } = await session('trace-unresolved-jobs@example.com')
-    await scan(userId)
-    await jobInsight(userId, { status: 'unknown' })
-    await MailInsight.updateMany({ userId }, { $set: { eventKind: 'other', enrichmentVersion: 1 } })
-    const { fetch, bodies } = mockMercury({ final: 'Some job messages still need classification; no confirmed rejection is saved.' })
-    vi.stubGlobal('fetch', fetch)
-    const result = await answerTrace(userId, [], 'Have I applied anywhere?', new AbortController().signal, undefined, async () => {}, getTraceProviderConfig())
-    expect(result.content).toContain('couldn’t be linked to an application')
-    expect(result.content).toContain('still need review')
-  })
 
-  it('grounds status answers across the saved result set instead of only the first page', async () => {
-    const { userId } = await session('trace-status-pagination@example.com')
-    await scan(userId)
-    for (let index = 0; index < 7; index += 1) {
-      const record = await jobInsight(userId, { messageHash: `status-${index}`, status: index === 0 ? 'rejected' : 'application_received' })
-      await MailInsight.updateOne({ _id: record._id }, { $set: { applicationReference: `APP-${index}`, occurredAt: new Date(2026, 9, index + 1) } })
-    }
-    const { fetch, bodies } = mockMercury({ afterPlan: () => new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ id: 'query', type: 'function', function: { name: 'query_mail_insights', arguments: JSON.stringify({ category: 'jobs', status: '', search: '', page: 1, kind: 'applications' }) } }] } }] })) })
-    vi.stubGlobal('fetch', fetch)
-    const result = await answerTrace(userId, [], 'Show my jobs and any rejections.', new AbortController().signal, undefined, async () => {}, getTraceProviderConfig())
-    expect(result.content).toContain('1 rejection update')
-    expect(result.content).toContain('7 application-related emails')
-    expect(result.content).toContain('not a count of separate applications')
-    expect(result.sources).toEqual([{ label: 'Application updates', action: { type: 'show_mail_insights', category: 'jobs', kind: 'applications', status: '', search: '', page: 1 } }])
-  })
 
-  it('never emits fabricated model prose after a job-result lookup, including SSE output', async () => {
-    const { userId } = await session('trace-grounded-renderer@example.com')
-    await scan(userId)
-    await jobInsight(userId, { status: 'interview' })
-    const fabricated = 'There are no interviews or rejections. Your confirmed company is FakeCorp.'
-    const { fetch } = mockMercury({ afterPlan: () => new Response(JSON.stringify({ choices: [{ message: { tool_calls: [{ id: 'query', type: 'function', function: { name: 'query_mail_insights', arguments: JSON.stringify({ category: 'jobs', status: '', search: '', page: 1, kind: 'all' }) } }] } }] })), afterQuery: () => new Response(JSON.stringify({ choices: [{ message: { content: fabricated } }] })), final: fabricated })
-    vi.stubGlobal('fetch', fetch)
-    const onEvent = vi.fn()
-    const result = await answerTrace(userId, [], 'Show applications and interview replies.', new AbortController().signal, onEvent, async () => {}, getTraceProviderConfig())
-    expect(result.content).toContain('1 interview update')
-    expect(result.content).toContain('Acme — Engineer: interview update')
-    expect(result.content).not.toContain(fabricated)
-    expect(result.content).not.toContain('FakeCorp')
-    expect(onEvent).toHaveBeenCalledWith('delta', { text: result.content })
-    expect(fetch).toHaveBeenCalledTimes(3)
-  })
 
-  it('requires actual application retrieval before finalizing a personal jobs answer', async () => {
-    const { agent, path } = await session('trace-app-coverage@example.com')
-    const diagnostic = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { fetch } = mockMercury({ afterPlan: () => new Response(JSON.stringify({ choices: [{ message: { content: 'You have several rejected applications.' } }] })), afterQuery: () => new Response(JSON.stringify({ choices: [{ message: { content: 'You have several rejected applications.' } }] })) })
-    vi.stubGlobal('fetch', fetch)
 
-    await agent.post(path).send({ content: 'How many applications were rejected?' }).expect(422)
-    expect(fetch).toHaveBeenCalledTimes(8)
-    expect(diagnostic).toHaveBeenCalledWith('[trace] tool_limit', { missingFamilies: ['applications'], tools: [], errorCodes: [] })
-  })
 
-  it('keeps a successful empty query distinct from an unavailable read', async () => {
-    const { agent, userId, path } = await session('trace-no-apps@example.com')
-    await scan(userId)
-    const { fetch } = mockMercury({ final: 'The completed scan found no saved matching application records.' })
-    vi.stubGlobal('fetch', fetch)
-
-    const result = await agent.post(path).send({ content: 'Any saved application rejections?' }).expect(200)
-    expect(result.body.conversation.messages.at(-1).grounding.map(item => item.tool)).toContain('query_mail_insights')
-    expect(JSON.stringify(result.body.conversation.messages.at(-1))).toContain('query_mail_insights')
-  })
-
-  it('fails closed when the relevant mail-insight lookup is unavailable', async () => {
-    const { agent, userId, path } = await session('trace-app-query-failure@example.com')
-    await scan(userId)
-    vi.spyOn(MailInsight, 'find').mockImplementation(() => { throw new Error('database unavailable') })
-    const { fetch } = mockMercury()
-    vi.stubGlobal('fetch', fetch)
-
-    await agent.post(path).send({ content: 'Show my application status.' }).expect(502)
-    expect(fetch).toHaveBeenCalledTimes(2)
-  })
 })

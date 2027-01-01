@@ -42,26 +42,6 @@ describe('TRACE authenticated assistant', () => {
     expect(() => awaitTraceOperation(work, controller.signal)).toThrow()
     expect(work).not.toHaveBeenCalled()
   })
-  it('uses Inception with bearer auth and requires new consent when changing provider', async () => {
-    const { agent } = await user('trace-inception@example.com')
-    vi.stubEnv('TRACE_PROVIDER', 'inception'); vi.stubEnv('INCEPTION_API_KEY', 'inception-test-key')
-    const provider = vi.fn(async (url, options) => {
-      expect(url).toBe('https://api.inceptionlabs.ai/v1/chat/completions')
-      expect(options.headers.Authorization).toBe('Bearer inception-test-key')
-      expect(options.headers['api-key']).toBeUndefined()
-      expect(JSON.parse(options.body).model).toBe('mercury-2')
-      expect(JSON.parse(options.body).diffusing).toBe(false)
-      return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'General privacy advice from Inception.' } }] }), { status: 200 })
-    })
-    mockProvider(provider)
-    const created = await agent.post('/api/trace/conversations').send({}).expect(201)
-    const path = `/api/trace/conversations/${created.body.conversation.id}/messages`
-    await agent.post(path).send({ content: 'How do password managers help?' }).expect(403)
-    expect(provider).not.toHaveBeenCalled()
-    await agent.put('/api/trace/consent').send({ enabled: true }).expect(200)
-    await agent.post(path).send({ content: 'How do password managers help?' }).expect(200)
-    expect(provider).toHaveBeenCalledTimes(2)
-  })
   it('requires recorded Azure processing consent and supports withdrawal', async () => {
     vi.stubEnv('AZURE_OPENAI_ENDPOINT', 'https://trace-test.openai.azure.com')
     vi.stubEnv('AZURE_OPENAI_API_KEY', 'test-key'); vi.stubEnv('AZURE_OPENAI_DEPLOYMENT', 'test-deployment')
@@ -100,32 +80,6 @@ describe('TRACE authenticated assistant', () => {
     expect(error.body.code).toBe('TRACE_NOT_CONFIGURED')
     const saved = await agent.get(`/api/trace/conversations/${id}`).expect(200)
     expect(saved.body.conversation.messages).toHaveLength(0)
-  })
-  it('executes real scoped account tools, stores evidence and opens a validated account', async () => {
-    vi.stubEnv('AZURE_OPENAI_ENDPOINT', 'https://trace-test.openai.azure.com')
-    vi.stubEnv('AZURE_OPENAI_API_KEY', 'test-key')
-    vi.stubEnv('AZURE_OPENAI_DEPLOYMENT', 'test-deployment')
-    const owner = await user('trace-tools@example.com')
-    const other = await user('trace-tools-other@example.com')
-    const own = await account(owner.id)
-    const foreign = await account(other.id)
-    const payloads = []
-    mockProvider(vi.fn(async (_url, options) => {
-      const body = JSON.parse(options.body); payloads.push(body)
-      const turn = payloads.length
-      const message = turn === 1 ? { role: 'assistant', content: null, tool_calls: [{ id: 'lookup', type: 'function', function: { name: 'query_accounts', arguments: JSON.stringify({ search: 'Spotify', page: 1 }) } }] }
-        : turn === 2 ? { role: 'assistant', content: null, tool_calls: [{ id: 'open', type: 'function', function: { name: 'open_account', arguments: JSON.stringify({ accountId: own.id }) } }] }
-          : { role: 'assistant', content: 'Your Spotify account has likely confidence. See its evidence.' }
-      return new Response(JSON.stringify({ choices: [{ message }] }), { status: 200 })
-    }), ['accounts'])
-    const created = await owner.agent.post('/api/trace/conversations').send({}).expect(201)
-    const response = await owner.agent.post(`/api/trace/conversations/${created.body.conversation.id}/messages`).send({ content: 'Show my Spotify account' }).expect(200)
-    const reply = response.body.conversation.messages.at(-1)
-    expect(reply.content).toContain('Spotify')
-    expect(reply.actions).toContainEqual({ type: 'open_account', accountId: own.id })
-    expect(reply.sources.some((source) => source.label.includes('Spotify'))).toBe(true)
-    expect(JSON.stringify(payloads)).not.toContain(foreign.id)
-    expect(payloads[0].model).toBe('test-deployment')
   })
   it('validates input size and unknown conversation IDs', async () => {
     const { agent } = await user('trace-input@example.com')

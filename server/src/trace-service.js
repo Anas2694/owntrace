@@ -4,6 +4,8 @@ import cookieParser from 'cookie-parser'
 import mongoose from 'mongoose'
 import { getTraceExecutionConfig } from './config/trace-execution.js'
 import requireAuth from './middleware/auth.middleware.js'
+import { SESSION_COOKIE_NAME } from './config/auth.js'
+import { runAsCaller } from './services/trace-caller.service.js'
 import Conversation from './models/trace-conversation.model.js'
 import { answerTrace } from './services/trace-assistant.service.js'
 import { checkTraceConsent } from './services/trace-consent.service.js'
@@ -58,7 +60,7 @@ export function createTraceService({ engine = answerTrace } = {}) {
     response.set('Content-Type', 'application/x-ndjson'); response.flushHeaders()
     const emit = (type, data) => writeTraceFrame(response, { type, data }, controller.signal)
     try {
-      const answer = await engine(request.auth.userId, conversation.messages, turn.content, controller.signal, emit, guard, providerConfig, job.responseDetail)
+      const answer = await runAsCaller(`${SESSION_COOKIE_NAME}=${encodeURIComponent(request.cookies[SESSION_COOKIE_NAME])}`, () => engine(request.auth.userId, conversation.messages, turn.content, controller.signal, emit, guard, providerConfig, job.responseDetail), request.auth.userId)
       controller.signal.throwIfAborted(); await guard()
       writeTraceFrame(response, { type: 'complete', data: answer }, controller.signal)
       await waitForTraceDrain(response, controller.signal); response.end()

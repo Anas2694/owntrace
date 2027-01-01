@@ -2,6 +2,7 @@ import { once } from 'node:events'
 import { getTraceExecutionConfig } from '../config/trace-execution.js'
 import { answerTrace } from './trace-assistant.service.js'
 import AppError from '../utils/app-error.js'
+import { runAsCaller } from './trace-caller.service.js'
 
 const MAX_FRAME_BYTES = 512 * 1024
 const MAX_STREAM_BYTES = 2 * 1024 * 1024
@@ -99,6 +100,6 @@ export async function executeTrace({ job, cookie, userId, history, content, sign
   if (config.mode === 'remote') return requestRemoteTrace(job, cookie, signal, onEvent, waitForOutput)
   if (activeLocal >= config.maxConcurrent) throw new AppError('TRACE is at capacity. Please retry shortly.', 503, 'TRACE_CAPACITY')
   activeLocal++
-  try { return await answerTrace(userId, history, content, signal, onEvent, checkConsent, providerConfig, responseDetail) }
+  try { return await runAsCaller(cookie, () => answerTrace(userId, history, content, signal, onEvent, checkConsent, providerConfig, responseDetail), userId) }
   finally { activeLocal-- }
 }

@@ -21,7 +21,6 @@ export function useNavigate() {
 export function usePrismPathname(pathname) {
   const live = useContext(DemoContext)?.live
   if (!live) return pathname
-  const path = pathname.replace(/^\/trace\/view/, '')
-  for (const [demo, real] of Object.entries(livePaths)) if (path === `/${real}`) return `/demo${demo ? '/' + demo : ''}`
-  return `/demo${path}`
+  for (const [demo, real] of Object.entries(livePaths)) if (pathname === `/${real}`) return `/demo${demo ? '/' + demo : ''}`
+  return `/demo${pathname}`
 }

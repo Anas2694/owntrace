@@ -20,6 +20,18 @@ function companyFor(row) {
   return { name, domain, logoUrl: domain ? `https://icons.duckduckgo.com/ip3/${encodeURIComponent(domain)}.ico` : null }
 }
 
+function referencesByThread(rows) {
+  const threads = new Map()
+  for (const row of rows) {
+    if (row.category !== 'jobs' || !row.threadHash || !row.applicationReference || !['application', 'requisition'].includes(row.referenceType)) continue
+    const employer = normalized(row.companyName) || companyFor(row).domain || ''
+    const thread = `${employer}:${row.threadHash}`, reference = normalized(row.applicationReference), type = row.referenceType === 'application' ? 'application' : 'job'
+    if (!threads.has(thread)) threads.set(thread, new Map())
+    threads.get(thread).set(`${type}:${reference}`, { type, reference })
+  }
+  return threads
+}
+
 export function groupMailInsights(rows) {
   const groups = new Map()
   const referenceRoles = new Map()
@@ -30,6 +42,7 @@ export function groupMailInsights(rows) {
     if (!referenceRoles.has(key)) referenceRoles.set(key, new Set())
     if (row.roleName) referenceRoles.get(key).add(normalized(row.roleName))
   }
+  const threadReferences = referencesByThread(rows)
   for (const row of rows) {
     const company = companyFor(row), employer = normalized(company.name) || company.domain || ''
     const kind = row.category !== 'jobs' ? 'message' : row.eventKind === 'opportunity' ? 'opportunity' : row.eventKind === 'application' || applicationStatuses.has(row.status) ? 'application' : 'unresolved'
@@ -46,14 +59,20 @@ export function groupMailInsights(rows) {
           key = `${employer}:${row.referenceType === 'application' ? 'application' : 'job'}:${ref}${conflictingRoles ? ':role:' + normalized(row.roleName) : ''}`; match = row.referenceType === 'application' ? 'reference' : 'job_id'
         }
       }
+      const threadReference = row.applicationReference ? null : threadReferences.get(`${employer}:${row.threadHash}`)
+      if (match === 'unresolved' && threadReference?.size === 1) {
+        const [only] = threadReference.values()
+        key = `${employer}:${only.type}:${only.reference}`; match = 'reference_thread'
+      }
       if (match === 'unresolved' && row.threadHash && row.roleName) {
         key = `${employer}:role:${normalized(row.roleName)}:thread:${row.threadHash}:reference:${row.applicationReference || ''}`; match = 'thread'
       }
     }
     const groupKey = `${row.category}:${kind}:${key}`
-    if (!groups.has(groupKey)) groups.set(groupKey, { id: hash(groupKey), category: row.category, company, companyKey: employer || null, role: row.roleName || null, kind, match, events: [] })
+    if (!groups.has(groupKey)) groups.set(groupKey, { id: hash(groupKey), category: row.category, company, companyKey: employer || null, role: row.roleName || null, kind, match, reference: null, events: [] })
     const group = groups.get(groupKey)
     if (!group.role && row.roleName) group.role = row.roleName
+    if (!group.reference && row.applicationReference) group.reference = row.applicationReference
     group.events.push({ id: eventId, status: row.status || 'unknown', occurredAt: row.occurredAt, title: row.title, summary: row.summary, evidence: row.evidence, actionRequired: row.actionRequired, importance: row.importance || 1, senderDomain: row.senderDomain })
   }
   return [...groups.values()].map(group => {
@@ -71,7 +90,7 @@ export function searchTokens(search) {
   return foldSearchText(search).split(/\s+/).filter(Boolean).slice(0, 12)
 }
 function groupSearchText(group) {
-  return foldSearchText([group.company.name, group.company.domain, group.role, group.title, group.summary, group.senderDomain, ...group.events.flatMap(event => [event.title, event.summary, event.senderDomain])].filter(Boolean).join(' '))
+  return foldSearchText([group.company.name, group.company.domain, group.role, group.reference, group.title, group.summary, group.senderDomain, ...group.events.flatMap(event => [event.title, event.summary, event.senderDomain])].filter(Boolean).join(' '))
 }
 
 export function paginateInsights(groups, { status = '', search = '', kind = 'all', page = 1, limit = 6 } = {}) {

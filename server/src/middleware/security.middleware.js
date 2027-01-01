@@ -2,6 +2,7 @@ import { rateLimit } from 'express-rate-limit'
 import { getAllowedOrigins } from '../config/auth.js'
 import AppError from '../utils/app-error.js'
 import SlidingWindowStore from './sliding-window-store.js'
+import { isInnerCall } from '../services/trace-caller.service.js'
 
 const rateLimitResponse = {
   success: false,
@@ -16,7 +17,7 @@ const apiRateLimiter = rateLimit({
   legacyHeaders: false,
   limit: 200,
   message: rateLimitResponse,
-  skip: request => process.env.NODE_ENV === 'test' || isMailStatus(request),
+  skip: request => process.env.NODE_ENV === 'test' || isMailStatus(request) || isInnerCall(request),
   standardHeaders: 'draft-8',
   windowMs: 15 * 60 * 1000,
 })

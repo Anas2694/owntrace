@@ -9,6 +9,7 @@ import PrivacyRequestsPage from '../privacy/PrivacyRequestsPage.jsx'
 import PrismWorkspace from './PrismWorkspace.jsx'
 import OrdersPage from '../orders/OrdersPage.jsx'
 import TopKPage from '../top-k/TopKPage.jsx'
+import TracePage from '../trace/TracePage.jsx'
 import useAuth from '../auth/useAuth.js'
 import { Overview, Accounts, AccountDetails, Subscriptions, Security, Actions, Connections, Report } from '../../demo/screens.jsx'
 
@@ -31,12 +32,13 @@ const workspaceRoutes = [
   { path: 'privacy-inbox', title: 'Action inbox', Component: Actions, section:'actions' },
   { path: 'privacy-requests', title: 'Privacy requests', Component: PrivacyRequestsPage },
   { path: 'notifications', title: 'Notifications', Component: NotificationsPage },
+  { path: 'trace', title: 'TRACE', Component: TracePage, shell: true },
 ]
 function WorkspaceRouteContent({ route, entityId }) {
   const {user} = useAuth()
   const Component = route.onboardingComponent && user.onboardingStatus !== "COMPLETED" ? route.onboardingComponent : route.Component
   return <PrismWorkspace section={route.section || 'support'} entityId={entityId}><Component entityId={entityId} /></PrismWorkspace>
 }
-// The registry is the single source for regular and embedded route content.
+// The registry is the single source for workspace route content.
 // oxlint-disable-next-line react/only-export-components
 export { WorkspaceRouteContent, workspaceRoutes }

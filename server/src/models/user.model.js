@@ -46,7 +46,7 @@ const userSchema = new mongoose.Schema(
       default: 'NOT_STARTED',
     },
     traceAiConsent: {
-      provider: { type: String, enum: ['azure', 'inception'], default: 'inception' },
+      provider: { type: String, enum: ['azure', 'inception', 'bedrock'], default: 'inception' },
       version: { type: Number, default: 0 },
       acceptedAt: { type: Date, default: null },
     },
