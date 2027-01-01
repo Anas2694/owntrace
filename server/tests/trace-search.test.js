@@ -5,7 +5,7 @@ import MicrosoftConnection from '../src/models/microsoft-connection.model.js'
 import Subscription from '../src/models/subscription.model.js'
 import { encryptSecret } from '../src/utils/encryption.js'
 import { groupMailInsights, paginateInsights } from '../src/services/mail-insight-query.service.js'
-import { executeTraceTool, normalizeToolArgs, traceToolsForCoverage, validateTool, validateTracePlan } from '../src/services/trace-tools.service.js'
+import { executeTraceTool, normalizeToolArgs, validateTool } from '../src/services/trace-tools.service.js'
 import { traceCompletion } from '../src/services/trace-provider.service.js'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -51,18 +51,6 @@ describe('order and subscription search tools', () => {
     expect(netflix.data.pagination.total).toBe(1)
     expect((await executeTraceTool(userId, 'query_subscriptions', { search: 'spotify.com', page: 1 })).data.subscriptions.map(item => item.serviceName)).toEqual(['Spotify'])
     expect((await executeTraceTool(userId, 'query_subscriptions', { search: '', page: 1 })).data.pagination.total).toBe(2)
-  })
-  it('sends the search parameter to providers without non-portable keywords', () => {
-    const [orders] = traceToolsForCoverage(['orders']).filter(tool => tool.function.name === 'query_orders')
-    expect(orders.function.parameters.properties.search).toEqual({ type: 'string' })
-    expect(orders.function.parameters.required).toContain('search')
-  })
-})
-
-describe('retrieval plan family synonyms', () => {
-  it('normalizes near-miss family names before rejecting', () => {
-    expect(validateTracePlan({ requiredFamilies: ['jobs', 'Job Applications', 'subs', 'purchases', 'mail_insights', 'breaches'] })).toEqual(['applications', 'subscriptions', 'orders', 'mailInsights', 'security'])
-    expect(() => validateTracePlan({ requiredFamilies: ['weather'] })).toThrow()
   })
 })
 

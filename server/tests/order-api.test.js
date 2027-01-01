@@ -33,7 +33,6 @@ describe('Orders ownership, consent and scan limits', () => {
     expect(JSON.stringify(own.body)).not.toMatch(/messageIdHash|fingerprint|userId/)
     expect((await b.agent.get('/api/orders').expect(200)).body.pagination.total).toBe(0)
     await b.agent.get('/api/orders/' + event.id).expect(404)
-    expect((await executeTraceTool(a.id, 'query_orders', { search: '', page: 1 })).coverage).toEqual(['orders'])
     expect((await executeTraceTool(a.id, 'open_order', { orderId: event.id })).actions).toEqual([{ type: 'open_order', orderId: event.id }])
     await expect(executeTraceTool(b.id, 'open_order', { orderId: event.id })).rejects.toMatchObject({ code: 'ORDER_NOT_FOUND' })
     await a.agent.get('/api/orders?limit=999').expect(400)

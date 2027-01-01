@@ -98,3 +98,17 @@ it('groups applications by job ID and keeps different job IDs at the same compan
   expect(byJob.find(group => group.role === 'Data Engineer')).toMatchObject({ messageCount: 2, status: 'interview' })
   expect(byJob.find(group => group.role === 'ML Engineer')).toMatchObject({ messageCount: 1, status: 'rejected' })
 })
+
+it('an email without an ID joins the one application its thread names, and searching the ID returns every email', () => {
+  const groups = groupMailInsights([event('1', { threadHash: 'thread-a' }), event('2', { applicationReference: null, referenceType: null, roleName: null, threadHash: 'thread-a', status: 'interview' })])
+  expect(groups.length).toBe(1)
+  expect(groups[0].reference).toBe('APP-123')
+  const found = paginateInsights(groups, { search: 'app-123' })
+  expect(found.pagination.total).toBe(1)
+  expect(found.insights[0].messageCount).toBe(2)
+})
+
+it('a thread naming two applications does not claim an email that names neither', () => {
+  const groups = groupMailInsights([event('1', { threadHash: 'thread-a' }), event('2', { applicationReference: 'APP-456', threadHash: 'thread-a' }), event('3', { applicationReference: null, referenceType: null, roleName: null, threadHash: 'thread-a' })])
+  expect(groups.length).toBe(3)
+})

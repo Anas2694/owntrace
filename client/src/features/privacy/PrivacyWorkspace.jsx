@@ -4,7 +4,7 @@ import useAuth from '../auth/useAuth.js'
 import { canAccessAuthenticatedRoute, getDefaultAuthenticatedRoute } from '../auth/auth-navigation.js'
 import './privacy-workspace.css'
 import { BrandMark } from '../../ui/components.jsx'
-import { EmbeddedWorkspaceContext, LegacyShellContext } from '../workspace/workspace-navigation.jsx'
+import { LegacyShellContext } from '../workspace/workspace-navigation.jsx'
 
 function NavigationIcon({ to }) {
   const paths = {
@@ -208,9 +208,8 @@ function FullPrivacyWorkspace({ children, title }) {
 }
 
 function PrivacyWorkspace(props) {
-  const embedded = useContext(EmbeddedWorkspaceContext)
   const sharedShell = useContext(LegacyShellContext)
-  return embedded || sharedShell ? props.children : <FullPrivacyWorkspace {...props} />
+  return sharedShell ? props.children : <FullPrivacyWorkspace {...props} />
 }
 
 export default PrivacyWorkspace

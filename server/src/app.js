@@ -5,6 +5,7 @@ import express from 'express'
 import helmet from 'helmet'
 import { getRuntimeConfig } from './config/runtime.js'
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js'
+import edgeOnly from './middleware/edge-only.middleware.js'
 import requestContext from './middleware/request-context.middleware.js'
 import {
   apiRateLimiter,
@@ -23,8 +24,10 @@ import onboardingRouter from './routes/onboarding.routes.js'
 import privacyFeatureRouter from './routes/privacy-feature.routes.js'
 import microsoftRouter from './routes/microsoft.routes.js'
 import traceRouter from './routes/trace.routes.js'
+import traceGuestRouter from './routes/trace-guest.routes.js'
 import orderRouter from './routes/order.routes.js'
 import providerNotificationsRouter from './routes/provider-notifications.routes.js'
+import searchRouter from './routes/search.routes.js'
 import topKRouter from './routes/top-k.routes.js'
 
 const app = express()
@@ -34,6 +37,7 @@ const clientDistUrl = new URL('../../client/dist/', import.meta.url)
 app.disable('x-powered-by')
 app.set('trust proxy', runtime.trustProxy)
 app.use(requestContext)
+app.use(edgeOnly)
 app.use(helmet({
   hsts: process.env.NODE_ENV === 'production' ? undefined : false,
   contentSecurityPolicy: { directives: { imgSrc: ["'self'", 'data:', 'https://icons.duckduckgo.com'] } },
@@ -57,7 +61,9 @@ app.use('/api/accounts', accountRouter)
 app.use('/api/account-actions', accountActionRouter)
 app.use('/api/identity', identityRouter)
 app.use('/api/trace', traceRouter)
+app.use('/api/trace-guest', traceGuestRouter)
 app.use('/api/orders', orderRouter)
+app.use('/api/search', searchRouter)
 app.use('/api/top-k', topKRouter)
 app.use('/api/mail', (await import('./routes/mail-refresh.routes.js')).default)
 app.use('/api', privacyFeatureRouter)

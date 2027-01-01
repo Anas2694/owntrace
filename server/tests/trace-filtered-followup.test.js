@@ -1,12 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { traceCompletion } from '../src/services/trace-provider.service.js'
-import { answerTrace } from '../src/services/trace-assistant.service.js'
+import { answerTrace as answerTurn } from '../src/services/trace-assistant.service.js'
+import { runAsCaller } from '../src/services/trace-caller.service.js'
 import request from 'supertest'
 import app from '../src/app.js'
 import User from '../src/models/user.model.js'
 import Conversation from '../src/models/trace-conversation.model.js'
 
 const config = { provider: 'inception', url: 'https://api.inceptionlabs.ai/v1/chat/completions', key: 'test', model: 'mercury-2', label: 'Inception Labs' }
+const answerTrace = (...turn) => runAsCaller('owntrace_session=abc', () => answerTurn(...turn), turn[0])
 const filtered = () => new Response('data: {"error":{"code":"content_filter","type":"content_filter_error"}}\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
 const history = [{ role: 'assistant', status: 'completed', content: 'PRIVATE OLD RECORD TEXT', grounding: [{ tool: 'query_mail_insights', query: { category: 'jobs', kind: 'applications' } }] }]
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
@@ -18,7 +20,7 @@ it('distinguishes a provider moderation refusal from a transport failure without
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
-it('completes the filtered jobs followup with a safe page reference and location clarification', async () => {
+it('asks once more in plainer words, then completes the filtered jobs followup with a safe page reference and location clarification', async () => {
   const fetch = vi.fn().mockImplementation(filtered), event = vi.fn(), consent = vi.fn()
   vi.stubGlobal('fetch', fetch)
   const result = await answerTrace('owner', history, 'can u show where r they located ??', new AbortController().signal, event, consent, config)
@@ -30,7 +32,7 @@ it('completes the filtered jobs followup with a safe page reference and location
   expect(result.actions).toEqual(result.sources.slice(0, 1).map(item => item.action))
   expect(event).toHaveBeenCalledWith('delta', { text: result.content })
   expect(consent).toHaveBeenCalled()
-  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch).toHaveBeenCalledTimes(2)
 })
 
 it('does not reuse failed context or bypass withdrawn consent on a filtered request', async () => {

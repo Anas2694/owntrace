@@ -19,6 +19,7 @@ export function summarizeTraceResult(data) {
       if (!pagination || !Number.isInteger(pagination.total)) continue
       facts.push({ resource,totalRecords:pagination.total,returnedRecords:value[resource].length,page:pagination.page,pages:pagination.pages,partial:value[resource].length<pagination.total,interpretation })
     }
+    if (Array.isArray(value.matches)) for (const match of value.matches) facts.push({ resource:match.type,totalRecords:match.total,returnedRecords:match.items.length,page:match.page,pages:match.pages,partial:match.items.length<match.total,interpretation:interpretations[match.type==='mail'?'insights':match.type] })
     if (Array.isArray(value.insights) && value.counts) facts.push({resource:'saved mail insights',matchingGroups:value.pagination?.total ?? null,matchingMessages:value.counts.messages,applicationGroups:value.counts.applications,unresolvedApplicationMessages:value.scan?.unresolvedMessages ?? value.counts.unresolved,opportunities:value.counts.opportunities,enrichmentPending:value.counts.enrichmentPending,currentStatuses:value.counts.currentStatuses,eventStatuses:value.counts.eventStatuses,scan:value.scan,interpretation:interpretations.insights})
     for (const key of ['preview','breaches','exposures']) if (!Array.isArray(value[key])) collect(value[key])
   }
